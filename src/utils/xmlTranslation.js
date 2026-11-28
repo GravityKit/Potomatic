@@ -351,6 +351,7 @@ export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictio
 			const entry = batch[idx];
 			const singularPh = extractPlaceholders(entry.msgid);
 			const pluralPh = entry.msgid_plural ? extractPlaceholders(entry.msgid_plural) : singularPh;
+			let hasBlankedForm = false;
 
 			for (let fi = 0; fi < result[idx].msgstr.length; fi++) {
 				const translation = result[idx].msgstr[fi];
@@ -436,6 +437,7 @@ export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictio
 					}
 
 					result[idx].msgstr[fi] = '';
+					hasBlankedForm = true;
 					validationStats.stringsWithPluralIssues++;
 					validationStats.blankedStrings.push({
 						msgid: entry.msgid.substring(0, 100),
@@ -445,6 +447,12 @@ export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictio
 						got: transPlaceholders || 'none',
 					});
 				}
+			}
+
+			// WordPress shows a plural entry with one empty form in the wrong form for some counts,
+			// and never in English, so one bad form fails the whole entry.
+			if (hasBlankedForm) {
+				result[idx].msgstr = result[idx].msgstr.map(() => '');
 			}
 		}
 

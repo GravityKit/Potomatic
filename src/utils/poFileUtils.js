@@ -416,6 +416,7 @@ export function countRealTranslations(poData) {
 export function mergePoData(basePotData, existingPoData, localLogger, targetLanguage = null) {
 	const outputPoData = JSON.parse(JSON.stringify(basePotData)); // Deep clone base. .pot data.
 	let mergedStringsCount = 0;
+	let partialPluralCount = 0;
 
 	// Get target language plural count for proper plural forms handling.
 	let targetPluralCount = 2; // Default fallback.
@@ -492,10 +493,17 @@ export function mergePoData(basePotData, existingPoData, localLogger, targetLang
 					}
 				}
 
-				// Only merge if we have at least one valid translation.
-				const hasValidTranslation = newMsgstr.some((str) => str && str.trim() !== '');
+				const filledCount = newMsgstr.filter((str) => str && str.trim() !== '').length;
 
-				if (hasValidTranslation) {
+				// WordPress shows a partly empty plural entry in the wrong form, never in English,
+				// so it is translated again in full.
+				if (filledCount > 0 && filledCount < targetPluralCount) {
+					partialPluralCount++;
+
+					if (localLogger && typeof localLogger.debug === 'function') {
+						localLogger.debug(`Not keeping plural entry "${msgid}": ${filledCount} of ${targetPluralCount} forms are filled.`);
+					}
+				} else if (filledCount > 0) {
 					potEntry.msgstr = newMsgstr;
 					mergedStringsCount++;
 
@@ -519,6 +527,10 @@ export function mergePoData(basePotData, existingPoData, localLogger, targetLang
 				}
 			}
 		}
+	}
+
+	if (partialPluralCount > 0 && localLogger && typeof localLogger.warn === 'function') {
+		localLogger.warn(`Not keeping ${partialPluralCount} saved plural translation(s) with empty forms. They will be translated again in full.`);
 	}
 
 	if (localLogger && typeof localLogger.debug === 'function') {

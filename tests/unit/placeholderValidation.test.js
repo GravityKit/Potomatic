@@ -344,7 +344,7 @@ describe('placeholder validation', () => {
 			expect(translations[0].msgstr[1]).toBe('%d элемента в %s');
 		});
 
-		it('should blank plural form 1+ when placeholder is missing', () => {
+		it('should blank every plural form when form 1+ is missing a placeholder', () => {
 			const { logger, warnings } = createSpyLogger();
 			const batch = [
 				{
@@ -361,13 +361,11 @@ describe('placeholder validation', () => {
 
 			const { translations } = parseXmlResponse(xml([forms]), batch, 3, logger);
 
-			expect(translations[0].msgstr[0]).toBe('%d запись');
-			expect(translations[0].msgstr[1]).toBe(''); // Blanked.
-			expect(translations[0].msgstr[2]).toBe('%d записей');
+			expect(translations[0].msgstr).toEqual(['', '', '']);
 			expect(warnings.some((w) => w.includes('form 1'))).toBe(true);
 		});
 
-		it('should blank plural form 0 when it has extra placeholders', () => {
+		it('should blank every plural form when form 0 has extra placeholders', () => {
 			const { logger } = createSpyLogger();
 			const batch = [
 				{
@@ -384,9 +382,7 @@ describe('placeholder validation', () => {
 
 			const { translations } = parseXmlResponse(xml([forms]), batch, 3, logger);
 
-			expect(translations[0].msgstr[0]).toBe(''); // Blanked.
-			expect(translations[0].msgstr[1]).toBe('%d записи');
-			expect(translations[0].msgstr[2]).toBe('%d записей');
+			expect(translations[0].msgstr).toEqual(['', '', '']);
 		});
 	});
 
@@ -459,15 +455,15 @@ describe('placeholder validation', () => {
 	describe('Arabic 6-form plural validation (pluralCount === 6)', () => {
 		it('should accept Arabic f1 (one) dropping %d', () => {
 			const batch = [{ msgid: 'One item', msgid_plural: '%d items' }];
-			const forms = ['%d عنصر', 'عنصر واحد', 'عنصران', '%d عناصر', '%d عنصر', '%d عنصر'];
+			const forms = ['لا عناصر', 'عنصر واحد', 'عنصران', '%d عناصر', '%d عنصر', '%d عنصر'];
 			const { translations } = parseXmlResponse(xml([forms]), batch, 6, mockLogger);
 
-			expect(translations[0].msgstr[1]).toBe('عنصر واحد');
+			expect(translations[0].msgstr).toEqual(forms);
 		});
 
 		it('should accept Arabic f2 (dual) dropping %d', () => {
 			const batch = [{ msgid: 'One item', msgid_plural: '%d items' }];
-			const forms = ['%d عنصر', 'عنصر واحد', 'عنصران', '%d عناصر', '%d عنصر', '%d عنصر'];
+			const forms = ['لا عناصر', 'عنصر واحد', 'عنصران', '%d عناصر', '%d عنصر', '%d عنصر'];
 			const { translations } = parseXmlResponse(xml([forms]), batch, 6, mockLogger);
 
 			expect(translations[0].msgstr[2]).toBe('عنصران');
@@ -483,13 +479,11 @@ describe('placeholder validation', () => {
 
 		it('should NOT allow Arabic forms to drop %s (string placeholder)', () => {
 			const batch = [{ msgid: 'One %s item', msgid_plural: '%d %s items' }];
-			const forms = ['%d %s عنصر', '%s عنصر واحد', '%s عنصران', '%d %s عناصر', '%d %s عنصر', '%d %s عنصر'];
+			const forms = ['%s لا عناصر', '%s عنصر واحد', '%s عنصران', '%d %s عناصر', '%d %s عنصر', '%d %s عنصر'];
 			const { translations } = parseXmlResponse(xml([forms]), batch, 6, mockLogger);
 
-			// f1 drops %d (numeric) but keeps %s — should be accepted.
-			expect(translations[0].msgstr[1]).toBe('%s عنصر واحد');
-			// f2 drops %d but keeps %s — accepted.
-			expect(translations[0].msgstr[2]).toBe('%s عنصران');
+			// f1 and f2 drop %d (numeric) but keep %s — accepted.
+			expect(translations[0].msgstr).toEqual(forms);
 		});
 
 		it('should reject Arabic form dropping %s without %d in source', () => {
@@ -524,10 +518,8 @@ describe('placeholder validation', () => {
 			const forms = ['%d عنصر', 'عنصر واحد', 'عنصران', '%d من %d عناصر', '%d من %d عنصر', '%d من %d عنصر'];
 			const { translations } = parseXmlResponse(xml([forms]), batch, 6, mockLogger);
 
-			// f0 has one %d but source has two — must reject.
-			expect(translations[0].msgstr[0]).toBe('');
-			// f3-5 have both %d — should pass.
-			expect(translations[0].msgstr[3]).toBe('%d من %d عناصر');
+			// f0 has one %d but source has two — must reject, which fails the whole entry.
+			expect(translations[0].msgstr).toEqual(['', '', '', '', '', '']);
 		});
 
 		it('should accept Arabic f0 dropping both %d when source has two', () => {
