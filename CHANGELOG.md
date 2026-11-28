@@ -10,6 +10,7 @@
 * `.po` files that 1.3.0 saved with dry-run placeholders or batch markup are repaired on the next run, which drops those translations and translates the strings again. Run with `-v 2` to see which strings were dropped. Previously a placeholder survived for any string that run did not translate, and leaked markup was kept as a finished translation.
 * A plural translation in which one form failed the placeholder check was saved with that form empty and counted as translated, so the run reported success and later runs never filled it. WordPress shows such an entry in the wrong form for some counts, never in English. The whole entry is now left blank and counted as failed, and a saved entry with an empty form is translated again in full on the next run.
 * Dry-run cost lines printed costs as `$$0.0004`.
+* The JSON report gave every language a `duration_ms` of `0`, and listed a `temperature` for models that are never sent one. It now reports each language's real duration, and `null` for the temperature of those models.
 
 ### Changed
 

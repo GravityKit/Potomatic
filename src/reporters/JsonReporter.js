@@ -3,7 +3,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { createSummary, calculateAggregateTotals, formatNumber } from '../utils/costCalculations.js';
 import { VALIDATION_TYPES, getTotalValidationIssues } from '../utils/validationStats.js';
-import { DEFAULT_MODEL } from '../providers/openai/modelCapabilities.js';
+import { DEFAULT_MODEL, supportsCustomTemperature } from '../providers/openai/modelCapabilities.js';
 
 /**
  * Reports translation results in JSON format.
@@ -32,6 +32,7 @@ export class JsonReporter extends BaseReporter {
 	 */
 	async report(allLanguageStats, startTime, endTime, logCollector) {
 		const durationMs = endTime - startTime;
+		const model = this.options.model || DEFAULT_MODEL;
 
 		// Use centralized cost calculation.
 		const totals = calculateAggregateTotals(allLanguageStats) || {};
@@ -45,10 +46,11 @@ export class JsonReporter extends BaseReporter {
 				source_language: this.options.sourceLanguage || 'en',
 				dry_run: totals.isDryRun || false,
 				configuration: {
-					model: this.options.model || DEFAULT_MODEL,
+					model,
 					batch_size: this.options.batchSize || 20,
 					max_retries: this.options.maxRetries || 3,
-					temperature: this.options.temperature ?? 0.1,
+					// Models that only accept the default temperature are sent none.
+					temperature: supportsCustomTemperature(model) ? (this.options.temperature ?? 0.1) : null,
 					provider: this.options.provider || 'openai',
 				},
 			},
@@ -110,7 +112,7 @@ export class JsonReporter extends BaseReporter {
 			validation,
 			output_file: stat.outputFile || `${stat.language}.po`,
 			method: stat.method || 'api_translation',
-			duration_ms: stat.duration || 0,
+			duration_ms: stat.executionTimeMs || 0,
 			errors: stat.error ? [stat.error] : [],
 		};
 	}
