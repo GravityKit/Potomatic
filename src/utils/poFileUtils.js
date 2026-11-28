@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import gettextParser from 'gettext-parser';
 import { getPoHeaderLocale } from './languageMapping.js';
+import { findLeakedMarkup } from './xmlTranslation.js';
 
 /**
  * Mapping of language codes to their plural forms rules.
@@ -318,20 +319,7 @@ export function countUntranslatedStrings(poData) {
 
 			const msgstr = entry?.msgstr;
 
-			// Check if it needs translation (empty or dry run placeholder.).
-			let needsTranslation = !msgstr || msgstr.every((str) => !str);
-
-			// Also consider dry run placeholders as needing translation.
-			if (!needsTranslation && msgstr) {
-				needsTranslation = msgstr.every((str) => {
-					if (!str || str.trim() === '') {
-						return true; // Empty strings need translation.
-					}
-
-					// Dry run placeholders also need translation.
-					return str.startsWith('[DRY RUN]');
-				});
-			}
+			const needsTranslation = !msgstr || msgstr.every((str) => !str || str.trim() === '');
 
 			if (needsTranslation) {
 				count++;
@@ -340,6 +328,31 @@ export function countUntranslatedStrings(poData) {
 	}
 
 	return count;
+}
+
+/**
+ * Says why a saved msgstr is not a real translation: a "[DRY RUN] Would translate" placeholder
+ * that a 1.3.0 dry run wrote, or Potomatic batch markup that a malformed reply left behind.
+ *
+ * @since TBD
+ *
+ * @param {Array<string>} msgstr - Saved msgstr forms.
+ * @param {Object}        entry  - Entry with msgid and optional msgid_plural.
+ *
+ * @return {string|null} Reason in plain words, or null when the translation can be kept.
+ */
+function getUnusableTranslationReason(msgstr, entry) {
+	if (msgstr.some((str) => str && str.startsWith('[DRY RUN] Would translate: "'))) {
+		return 'a dry-run placeholder';
+	}
+
+	const leakedTags = msgstr.flatMap((str) => findLeakedMarkup(str, entry));
+
+	if (leakedTags.length > 0) {
+		return `leftover batch markup (${leakedTags.join(' ')})`;
+	}
+
+	return null;
 }
 
 /**
@@ -376,19 +389,7 @@ export function countRealTranslations(poData) {
 				continue;
 			}
 
-			// Check if all msgstr entries are empty or dry run placeholders.
-			const hasRealTranslation = msgstr.some((str) => {
-				if (!str || str.trim() === '') {
-					return false;
-				}
-
-				// Check if it's a dry run placeholder.
-				if (str.startsWith('[DRY RUN]')) {
-					return false;
-				}
-
-				return true;
-			});
+			const hasRealTranslation = msgstr.some((str) => str && str.trim() !== '');
 
 			if (hasRealTranslation) {
 				count++;
@@ -467,6 +468,14 @@ export function mergePoData(basePotData, existingPoData, localLogger, targetLang
 
 			// Skip if no existing entry or no valid translation.
 			if (!existingEntry || !existingEntry.msgstr || existingEntry.msgstr.length === 0 || !existingEntry.msgstr[0]) {
+				continue;
+			}
+
+			const unusableReason = getUnusableTranslationReason(existingEntry.msgstr, potEntry);
+
+			if (unusableReason) {
+				localLogger?.warn?.(`Not keeping the saved translation of "${msgid.substring(0, 50)}": it holds ${unusableReason}. It will be translated again.`);
+
 				continue;
 			}
 

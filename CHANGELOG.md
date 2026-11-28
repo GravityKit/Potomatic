@@ -6,6 +6,9 @@
 
 * A model reply that could not be cleanly unwrapped saved Potomatic's own batch markup, such as `<t i="15">`, into the `.po` file while the run reported success. Such a translation is now left blank, named in a warning and counted as failed, so the run exits `1` and the next run translates it again. It is not retried within the same run.
 * A reply wrapped in an outer tag such as `<translations>` was misread, putting the first string's own `<t i="1">` tag into its translation. Only a real `<t>` tag now starts a translation.
+* `--dry-run` wrote "[DRY RUN] Would translate" placeholders into every output `.po` file and created files for locales that had none, including when the target language matched the source or nothing needed translating. A dry run now writes no `.po` file.
+* `.po` files that 1.3.0 saved with dry-run placeholders or batch markup are repaired on the next run, which drops those translations and translates the strings again. Run with `-v 2` to see which strings were dropped. Previously a placeholder survived for any string that run did not translate, and leaked markup was kept as a finished translation.
+* Dry-run cost lines printed costs as `$$0.0004`.
 
 ### Changed
 

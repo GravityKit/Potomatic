@@ -72,20 +72,7 @@ function _extractUntranslatedStrings(parsedPot) {
 
 			const msgstr = entry?.msgstr;
 
-			// Check if it needs translation (empty or dry run placeholder.).
-			let needsTranslation = !msgstr || msgstr.every((str) => !str);
-
-			// Also consider dry run placeholders as needing translation.
-			if (!needsTranslation && msgstr) {
-				needsTranslation = msgstr.every((str) => {
-					if (!str || str.trim() === '') {
-						return true; // Empty strings need translation.
-					}
-
-					// Dry run placeholders also need translation.
-					return str.startsWith('[DRY RUN]');
-				});
-			}
+			const needsTranslation = !msgstr || msgstr.every((str) => !str || str.trim() === '');
 
 			if (!needsTranslation) {
 				continue;

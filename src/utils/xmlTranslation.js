@@ -499,7 +499,7 @@ const BATCH_MARKUP_REGEX = /<\/?(?:t|f\d+|source|singular|plural|target|translat
  *
  * @return {Array<string>} Leftover tags, empty when the translation is clean.
  */
-function findLeakedMarkup(translation, entry) {
+export function findLeakedMarkup(translation, entry) {
 	if (!translation) {
 		return [];
 	}
