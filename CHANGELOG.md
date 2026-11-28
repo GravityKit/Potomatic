@@ -1,6 +1,6 @@
 # Changelog
 
-## Develop
+## 1.4.0 — 2026-11-28
 
 ### Upgrade notes
 

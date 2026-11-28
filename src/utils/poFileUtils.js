@@ -334,7 +334,7 @@ export function countUntranslatedStrings(poData) {
  * Says why a saved msgstr is not a real translation: a "[DRY RUN] Would translate" placeholder
  * that a 1.3.0 dry run wrote, or Potomatic batch markup that a malformed reply left behind.
  *
- * @since TBD
+ * @since 1.4.0
  *
  * @param {Array<string>} msgstr - Saved msgstr forms.
  * @param {Object}        entry  - Entry with msgid and optional msgid_plural.

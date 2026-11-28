@@ -118,7 +118,7 @@ export const FALLBACK_PRICING = {
  * Returns the catalogue key for a model, so a dated snapshot such as `gpt-5.4-mini-2026-03-17`
  * is priced and accepted as `gpt-5.4-mini`.
  *
- * @since TBD
+ * @since 1.4.0
  *
  * @param {string} model   - Model identifier.
  * @param {Object} catalog - Pricing entries keyed by model.

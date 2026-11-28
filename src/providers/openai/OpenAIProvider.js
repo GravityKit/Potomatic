@@ -58,7 +58,7 @@ export class OpenAIProvider extends Provider {
 	/**
 	 * Warns when the configured model is scheduled for shutdown or missing from the price list.
 	 *
-	 * @since TBD
+	 * @since 1.4.0
 	 *
 	 * @param {string} model - Configured model.
 	 */

@@ -26,7 +26,7 @@ For improved results, consider refining your prompt, using a higher-tier model, 
 * [Quick Usage](#quick-usage)
 * [User Dictionaries](#user-dictionaries)
 * [Example Commands](#example-commands)
-  * [Dry‑run (no API calls)](#dryrun-no-api-calls)
+  * [Dry‑run (no API calls, no files written)](#dryrun-no-api-calls-no-files-written)
   * [Cost and string limits](#cost-and-string-limits)
   * [Advanced options](#advanced-options)
   * [WordPress plugin](#wordpress-plugin)
@@ -48,7 +48,7 @@ For improved results, consider refining your prompt, using a higher-tier model, 
 * **Incremental & resumable workflows** – Resume interrupted jobs, merge with existing `.po` files, or force a re‑translation.
 * **Custom dictionaries** – Supply term mappings for consistent brand and technical vocabulary.
 * **Plural‑forms support** – Automatic plural rules for languages that require different word forms based on quantity.
-* **Dry‑run mode** – Preview translations and cost without making API calls.
+* **Dry‑run mode** – Estimate cost and tokens without making API calls or writing `.po` files.
 * **Detailed progress tracking** – Real‑time stats with four verbosity levels.
 * **Flexible output** – Console or JSON, with optional raw API logs for debugging.
 * **Everything is a flag** – Every knob exposed via CLI flags *and* env vars.
@@ -176,7 +176,7 @@ Using this example, "Block Editor" and other terms will not be translated to tar
 
 ## Example Commands
 
-### Dry‑run (no API calls)
+### Dry‑run (no API calls, no files written)
 
 ```bash
 ./potomatic --dry-run -l fr_FR -p translations.pot
@@ -258,9 +258,9 @@ Potomatic translates through OpenAI. Set your key with `--api-key`, or in the en
 | Option                     | Short | Description                                                                           | Default         |
 | -------------------------- | ----- | ------------------------------------------------------------------------------------- | --------------- |
 | `--model <model>`          | `-m`  | AI model name (e.g., "gpt-5.4-mini")                                                 | `gpt-5.4-mini`  |
-| `--temperature <number>`   | -     | Creativity level (0.0-2.0); ignored by models that accept only their default          | `0.7`           |
+| `--temperature <number>`   | -     | Creativity level (0.0-2.0); ignored by models that accept only their default, including every GPT-6 model | `0.7`           |
 | `--max-tokens <number>`    | -     | Completion-token limit (1-32768); reasoning models get extra headroom automatically | Auto-calculated |
-| `--allow-unknown-model`    | -     | Accept a model that is not in the pricing catalogue, costed at the fallback rate    | `false`         |
+| `--allow-unknown-model`    | -     | Accept a model that is not in the pricing catalogue, costed at the highest listed rate | `false`         |
 | `--source-language <lang>` | `-s`  | Source language code (default: "en")                                                  | `en`            |
 
 ### File Output Settings
@@ -319,7 +319,7 @@ Potomatic translates through OpenAI. Set your key with `--api-key`, or in the en
 | Option                    | Short | Description                                                                                    | Default |
 | ------------------------- | ----- | ---------------------------------------------------------------------------------------------- | ------- |
 | `--verbose-level <level>` | `-v`  | Verbosity level: 0=errors, 1=normal, 2=verbose, 3=debug                                       | `1`     |
-| `--dry-run`               | -     | Simulate translation without making actual API calls                                           | `false` |
+| `--dry-run`               | -     | Simulate translation without API calls or writing `.po` files                                        | `false` |
 | `--save-debug-info`       | -     | Save detailed request/response logs to timestamped files in the `debug/` directory             | `false` |
 
 ### Testing & Simulation
@@ -426,7 +426,7 @@ You can override the default path using the `--po-header-template-path` CLI opti
 
 ### `config/openai-pricing.json`
 
-Contains pricing information for OpenAI models (as of November 2026) used for cost estimation. This file is automatically loaded and used to calculate translation costs.
+Contains pricing information for OpenAI models (as of November 28, 2026) used for cost estimation. This file is automatically loaded and used to calculate translation costs.
 
 ---
 

@@ -1,5 +1,5 @@
 {
-	"lastUpdated": "2026-11-27",
+	"lastUpdated": "2026-11-28",
 	"source": "https://developers.openai.com/api/docs/pricing",
 	"note": "Prices are per 1,000 tokens in USD. Standard tier, short context. These model keys also define which models the OpenAI provider accepts, so only chat-completions-capable models belong here. A model with \"shutdown\" is deprecated by OpenAI: Potomatic warns at start-up and the entry is removed in the first release after that date.",
 	"models": {

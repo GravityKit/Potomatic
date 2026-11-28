@@ -102,7 +102,7 @@ export function buildXmlPrompt(batch, targetLang, pluralCount, dictionaryMatches
  * a finished exchange and the last user message holds the batch, so the model always ends on
  * the strings it has to translate.
  *
- * @since TBD
+ * @since 1.4.0
  *
  * @param {string} systemPrompt      - System prompt.
  * @param {Array}  batch             - Array of translation entries.
@@ -538,14 +538,14 @@ function extractPlaceholders(text) {
  * `<translations>`), and a `<t i="N"` opening tag that never closes. Case-insensitive. The
  * lookahead keeps HTML such as `<table>` or `<footer>` out.
  *
- * @since TBD
+ * @since 1.4.0
  */
 const BATCH_MARKUP_REGEX = /<\/?(?:t|f\d+|source|singular|plural|target|translations?)(?=[\s>/"])[^>]*>|<t\s+i="?\d+"?/gi;
 
 /**
  * Finds batch markup left in a translation that the source strings do not contain.
  *
- * @since TBD
+ * @since 1.4.0
  *
  * @param {string} translation - Decoded translation text.
  * @param {Object} entry       - Batch entry with msgid and optional msgid_plural.
