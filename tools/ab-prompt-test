@@ -8,7 +8,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { getPromptTokenCount } from '../src/utils/promptLoader.js';
 import { getLanguageName } from '../src/utils/languageMapping.js';
-import { buildXmlPrompt, parseXmlResponse, buildDictionaryResponse } from '../src/utils/xmlTranslation.js';
+import { buildXmlPrompt, buildTranslationMessages, parseXmlResponse } from '../src/utils/xmlTranslation.js';
 import { getPluralForms, extractPluralCount } from '../src/utils/poFileUtils.js';
 import { formatNumber } from '../src/utils/costCalculations.js';
 import { loadDictionary, findDictionaryMatches } from '../src/utils/dictionaryUtils.js';
@@ -307,30 +307,8 @@ async function testTranslation(openai, testStrings, promptConfig, targetLang) {
 	console.log(chalk.gray(`User message tokens: ~${formatNumber(userTokens)}`));
 	console.log(chalk.gray(`Total input tokens: ~${formatNumber(systemTokens + userTokens)}`));
 
-	// Build messages array like potomatic does.
-	const messages = [
-		{ role: 'system', content: systemPrompt },
-		{ role: 'user', content: xmlInput },
-	];
-
-	// Add dictionary response and follow-up instruction if we have matches.
-	if (dictionaryMatches.length > 0) {
-		const dictionaryResponse = buildDictionaryResponse(dictionaryMatches);
-		
-		messages.push({ role: 'assistant', content: dictionaryResponse });
-
-		const exampleTerms = dictionaryMatches
-			.slice(0, 2)
-			.map((match) => `"${match.source}" MUST be translated as "${match.target}"`)
-			.join(' and ');
-
-		const instruction = `IMPORTANT: When translating the following strings, you MUST use the exact dictionary translations shown above for any terms that appear in the dictionary. For example, ${exampleTerms}. Use these exact translations, not alternatives. Now translate the actual strings:`;
-
-		messages.push({
-			role: 'user',
-			content: instruction,
-		});
-	}
+	// Same messages Potomatic sends.
+	const { messages } = buildTranslationMessages(systemPrompt, batch, targetLang, pluralCount, dictionaryMatches);
 
 	const start = Date.now();
 
@@ -371,7 +349,14 @@ async function testTranslation(openai, testStrings, promptConfig, targetLang) {
 				return item;
 			});
 			
-			console.log(chalk.gray(`✅ XML parsed successfully. Translations: ${translations.length}`));
+			const filledCount = translations.filter((item) => item.msgstr?.some((form) => form && form.trim() !== '')).length;
+			const parseColor = filledCount === translations.length ? chalk.gray : chalk.yellow;
+
+			console.log(parseColor(`${filledCount === translations.length ? '✅' : '⚠️ '} XML parsed. Translated ${filledCount} of ${translations.length} strings.`));
+
+			if (filledCount < translations.length) {
+				console.log(chalk.yellow(`Raw response: ${content.substring(0, 500)}`));
+			}
 		} catch (e) {
 			// Show the actual response for debugging.
 			console.log(chalk.yellow(`⚠️  XML parsing failed. Raw response (first 500 chars):`));
@@ -673,8 +658,8 @@ function calculateSavings(resultA, resultB) {
  * @return {Promise<void>} Resolves when testing is complete.
  */
 async function main() {
-	// Check for API key (consistent with main script: API_KEY first, then OPENAI_API_KEY for backward compatibility).
-	const apiKey = process.env.API_KEY || process.env.OPENAI_API_KEY;
+	// Same order as the CLI's key resolution.
+	const apiKey = process.env.POTOMATIC_OPENAI_API_KEY || process.env.OPENAI_API_KEY || process.env.POTOMATIC_API_KEY || process.env.API_KEY;
 
 	if (!apiKey) {
 		console.error(chalk.red('❌ API key required (set API_KEY or OPENAI_API_KEY environment variable)'));

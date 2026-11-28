@@ -1,7 +1,7 @@
 import OpenAI from 'openai';
 import { Provider } from '../base/Provider.js';
 import { DEFAULT_MODEL, FALLBACK_PRICING, KNOWN_MODELS, REASONING_HEADROOM_TOKENS, TRUNCATED_ERROR_CODE, buildRequestParams, getEncodingForModel, supportsLegacyMaxTokens } from './modelCapabilities.js';
-import { buildXmlPrompt, parseXmlResponse, buildDictionaryResponse } from '../../utils/xmlTranslation.js';
+import { buildTranslationMessages, parseXmlResponse } from '../../utils/xmlTranslation.js';
 import { loadDictionary, findDictionaryMatches } from '../../utils/dictionaryUtils.js';
 
 /**
@@ -120,37 +120,13 @@ export class OpenAIProvider extends Provider {
 			}
 		}
 
-		const promptResult = buildXmlPrompt(batch, targetLang, pluralCount, dictionaryMatches);
-		const xmlPrompt = promptResult.xmlPrompt;
-
-		const messages = [
-			{ role: 'system', content: systemPrompt },
-			{ role: 'user', content: xmlPrompt },
-		];
-
-		if (dictionaryMatches.length > 0) {
-			const dictionaryResponse = buildDictionaryResponse(dictionaryMatches);
-
-			messages.push({ role: 'assistant', content: dictionaryResponse });
-
-			const exampleTerms = dictionaryMatches
-				.slice(0, 2)
-				.map((match) => `"${match.source}" MUST be translated as "${match.target}"`)
-				.join(' and ');
-
-			const instruction = `IMPORTANT: When translating the following strings, you MUST use the exact dictionary translations shown above for any terms that appear in the dictionary. For example, ${exampleTerms}. Use these exact translations, not alternatives. Now translate the actual strings:`;
-
-			messages.push({
-				role: 'user',
-				content: instruction,
-			});
-		}
+		const { messages, dictionaryCount } = buildTranslationMessages(systemPrompt, batch, targetLang, pluralCount, dictionaryMatches);
 
 		if (isDryRun) {
-			return this._handleDryRun(messages, model, batch, pluralCount, promptResult.dictionaryCount);
+			return this._handleDryRun(messages, model, batch, pluralCount, dictionaryCount);
 		}
 
-		return await this._makeApiCallWithRetries(messages, model, batch, maxRetries, retryDelayMs, retryProgressCallback, debugConfig, pluralCount, promptResult.dictionaryCount);
+		return await this._makeApiCallWithRetries(messages, model, batch, maxRetries, retryDelayMs, retryProgressCallback, debugConfig, pluralCount, dictionaryCount);
 	}
 
 	/**

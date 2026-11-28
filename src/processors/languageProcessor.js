@@ -6,7 +6,7 @@ import { createCostAccumulator } from '../utils/costTracker.js';
 import { buildSystemPrompt, getPromptTokenCount } from '../utils/promptLoader.js';
 import { formatCost, formatNumber, formatDuration } from '../utils/costCalculations.js';
 import { getFileNamingLocale, normalizeLanguageInput, getLanguageName } from '../utils/languageMapping.js';
-import { buildXmlPrompt, buildDictionaryResponse } from '../utils/xmlTranslation.js';
+import { buildXmlPrompt, buildTranslationMessages } from '../utils/xmlTranslation.js';
 import { loadDictionary, findDictionaryMatches } from '../utils/dictionaryUtils.js';
 import { createEmptyValidationStats, accumulateValidationStats, getTotalValidationIssues, formatValidationBreakdown } from '../utils/validationStats.js';
 
@@ -661,23 +661,14 @@ export class LanguageProcessor {
 				dictionaryMatches = findDictionaryMatches(batch, dictionary);
 			}
 
-			// Build the actual XML prompt that would be sent.
-			const promptResult = buildXmlPrompt(batch, language, pluralCount, dictionaryMatches);
+			const { messages } = buildTranslationMessages(systemPrompt, batch, language, pluralCount, dictionaryMatches);
 
-			this.logger.info(`=== DRY RUN: SYSTEM MESSAGE ===`);
-			this.logger.info(systemPrompt);
-			this.logger.info(`=== END SYSTEM MESSAGE ===`);
-			this.logger.info(`=== DRY RUN: USER MESSAGE (XML) ===`);
-			this.logger.info(promptResult.xmlPrompt);
-			this.logger.info(`=== END USER MESSAGE ===`);
+			for (const message of messages) {
+				const label = message.role.toUpperCase();
 
-			// Show dictionary response if there are matches
-			if (dictionaryMatches.length > 0) {
-				const dictionaryResponse = buildDictionaryResponse(dictionaryMatches);
-
-				this.logger.info(`=== DRY RUN: DICTIONARY EXAMPLES ===`);
-				this.logger.info(dictionaryResponse);
-				this.logger.info(`=== END DICTIONARY EXAMPLES ===`);
+				this.logger.info(`=== DRY RUN: ${label} MESSAGE ===`);
+				this.logger.info(message.content);
+				this.logger.info(`=== END ${label} MESSAGE ===`);
 			}
 		}
 

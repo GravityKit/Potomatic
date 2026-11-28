@@ -99,16 +99,19 @@ describe('OpenAI Provider with Dictionary Integration', () => {
 		const lastRequest = mockClient.getLastRequest();
 		expect(lastRequest.messages).toHaveLength(4); // System + user + assistant + user
 
-		// First user message should include dictionary examples
-		const promptMessage = lastRequest.messages[1].content;
-		expect(promptMessage).toContain('<!-- Dictionary Examples for Consistency -->');
-		expect(promptMessage).toContain('<source i="1" placeholders="none">hello</source>');
-		expect(promptMessage).toContain('<source i="2" placeholders="none">login</source>');
-		expect(promptMessage).toContain('<source i="3" placeholders="none">dashboard</source>');
+		// The first user message holds only the dictionary, answered by the assistant message.
+		const dictionaryMessage = lastRequest.messages[1].content;
+		expect(dictionaryMessage).toContain('<source i="1" placeholders="none">hello</source>');
+		expect(dictionaryMessage).toContain('<source i="2" placeholders="none">login</source>');
+		expect(dictionaryMessage).toContain('<source i="3" placeholders="none">dashboard</source>');
+		expect(dictionaryMessage).not.toContain('Hello World');
+		expect(lastRequest.messages[2]).toEqual({ role: 'assistant', content: '<t i="1">Bonjour</t>\n<t i="2">Connexion</t>\n<t i="3">Tableau de bord</t>' });
 
-		// And actual strings with offset indices
-		expect(promptMessage).toContain('<source i="4" placeholders="none">Hello World</source>');
-		expect(promptMessage).toContain('<source i="5" placeholders="none">Login to dashboard</source>');
+		// The last user message holds the strings to translate, numbered after the dictionary.
+		const batchMessage = lastRequest.messages[3].content;
+		expect(batchMessage).toContain('<source i="4" placeholders="none">Hello World</source>');
+		expect(batchMessage).toContain('<source i="5" placeholders="none">Login to dashboard</source>');
+		expect(batchMessage).toContain('<source i="6" placeholders="none">Save changes</source>');
 	});
 
 	it('should handle dry run with dictionary cost calculation', async () => {
@@ -219,8 +222,9 @@ describe('OpenAI Provider with Dictionary Integration', () => {
 
 		// Verify prompt includes dictionary and plural instructions
 		const lastRequest = mockClient.getLastRequest();
-		const promptMessage = lastRequest.messages[1].content;
-		expect(promptMessage).toContain('<source i="1" placeholders="none">item</source>');
+		expect(lastRequest.messages[1].content).toContain('<source i="1" placeholders="none">item</source>');
+
+		const promptMessage = lastRequest.messages[3].content;
 		expect(promptMessage).toContain('<singular>One item</singular>');
 		expect(promptMessage).toContain('<plural>%d items</plural>');
 		expect(promptMessage).toContain('For entries with <singular> and <plural> tags, provide 2 plural forms');
