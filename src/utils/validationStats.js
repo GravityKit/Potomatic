@@ -12,6 +12,7 @@
  */
 export const VALIDATION_TYPES = {
 	stringsWithPluralIssues: 'strings with plural issues',
+	stringsWithLeakedMarkup: 'strings with leftover batch markup',
 };
 
 /**
@@ -28,7 +29,7 @@ export function createEmptyValidationStats() {
 		stats[key] = 0;
 	}
 
-	// Track which specific strings were blanked due to placeholder mismatch.
+	// Track which specific strings were blanked, and why.
 	stats.blankedStrings = [];
 
 	return stats;

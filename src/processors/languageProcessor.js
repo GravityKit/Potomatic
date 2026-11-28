@@ -505,10 +505,16 @@ export class LanguageProcessor {
 			const blanked = accumulatedValidationStats.blankedStrings || [];
 
 			if (blanked.length > 0) {
-				this.logger.warn(`Blanked ${blanked.length} translation(s) due to placeholder mismatch:`);
+				this.logger.warn(`Blanked ${blanked.length} translation(s) the model returned in a form that cannot be saved:`);
 
 				for (const b of blanked) {
-					this.logger.warn(`  "${b.msgid}" [form ${b.form}]: expected [${b.expected}], got [${b.got}]`);
+					if (b.reason === 'markup') {
+						this.logger.warn(`  "${b.msgid}": leftover batch markup ${b.found}`);
+
+						continue;
+					}
+
+					this.logger.warn(`  "${b.msgid}" [form ${b.form}]: placeholder mismatch, expected [${b.expected}], got [${b.got}]`);
 				}
 			}
 		}

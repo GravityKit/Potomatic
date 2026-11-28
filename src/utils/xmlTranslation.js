@@ -215,7 +215,8 @@ export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictio
 	}
 
 	try {
-		const translationBlocks = xmlResponse.match(/<t[^>]*>[\s\S]*?<\/t>/g);
+		// The lookahead stops a wrapper such as `<translations>` from opening the first block.
+		const translationBlocks = xmlResponse.match(/<t(?=[\s>])[^>]*>[\s\S]*?<\/t>/g);
 
 		if (!translationBlocks) {
 			if (verbosityLevel >= 2) {
@@ -294,7 +295,7 @@ export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictio
 					result[batchIndex].msgstr = [translation];
 				}
 			} else {
-				const contentMatch = block.match(/<t[^>]*>(.*?)<\/t>/s);
+				const contentMatch = block.match(/<t(?=[\s>])[^>]*>(.*?)<\/t>/s);
 
 				if (contentMatch) {
 					const translation = normalizeNbsp(decodeXmlEntities(contentMatch[1]), batch[batchIndex].msgid);
@@ -321,6 +322,29 @@ export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictio
 				}
 			}
 		});
+
+		// Post-process: reject translations that still contain our batch markup. A malformed
+		// reply (e.g. a repeated `<t i="15">`) otherwise ships the tag to users.
+		for (let idx = 0; idx < result.length; idx++) {
+			const entry = batch[idx];
+			const leakedTags = result[idx].msgstr.flatMap((translation) => findLeakedMarkup(translation, entry));
+
+			if (leakedTags.length === 0) {
+				continue;
+			}
+
+			if (verbosityLevel >= 1) {
+				logger.warn(`Leftover batch markup in translation of "${entry.msgid.substring(0, 50)}..." — ` + `found ${leakedTags.join(' ')}. Blanking translation.`);
+			}
+
+			result[idx].msgstr = result[idx].msgstr.map(() => '');
+			validationStats.stringsWithLeakedMarkup++;
+			validationStats.blankedStrings.push({
+				msgid: entry.msgid.substring(0, 100),
+				reason: 'markup',
+				found: leakedTags.join(' '),
+			});
+		}
 
 		// Post-process: reject translations where placeholders don't match the source.
 		for (let idx = 0; idx < result.length; idx++) {
@@ -415,6 +439,7 @@ export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictio
 					validationStats.stringsWithPluralIssues++;
 					validationStats.blankedStrings.push({
 						msgid: entry.msgid.substring(0, 100),
+						reason: 'placeholders',
 						form: fi,
 						expected: expectedPh || 'none',
 						got: transPlaceholders || 'none',
@@ -452,6 +477,36 @@ function extractPlaceholders(text) {
 	const cleaned = text.replace(/%%/g, '\x00\x00');
 
 	return (cleaned.match(/%(?:\d+\$)?[-+0 '#]*(?:\*|\d+)?(?:\.(?:\*|\d+))?[bcdeEfFgGosuxX]/g) || []).sort().join(',');
+}
+
+/**
+ * Batch markup tags Potomatic uses in prompts and replies (`<t>`, `<fN>`, `<source>`,
+ * `<singular>`, `<plural>`), wrappers models add around them (`<target>`, `<translation>`,
+ * `<translations>`), and a `<t i="N"` opening tag that never closes. Case-insensitive. The
+ * lookahead keeps HTML such as `<table>` or `<footer>` out.
+ *
+ * @since TBD
+ */
+const BATCH_MARKUP_REGEX = /<\/?(?:t|f\d+|source|singular|plural|target|translations?)(?=[\s>/"])[^>]*>|<t\s+i="?\d+"?/gi;
+
+/**
+ * Finds batch markup left in a translation that the source strings do not contain.
+ *
+ * @since TBD
+ *
+ * @param {string} translation - Decoded translation text.
+ * @param {Object} entry       - Batch entry with msgid and optional msgid_plural.
+ *
+ * @return {Array<string>} Leftover tags, empty when the translation is clean.
+ */
+function findLeakedMarkup(translation, entry) {
+	if (!translation) {
+		return [];
+	}
+
+	const sources = `${entry.msgid || ''}\n${entry.msgid_plural || ''}`;
+
+	return (translation.match(BATCH_MARKUP_REGEX) || []).filter((tag) => !sources.includes(tag));
 }
 
 /**

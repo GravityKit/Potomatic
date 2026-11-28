@@ -1,5 +1,16 @@
 # Changelog
 
+## Develop
+
+### Fixed
+
+* A model reply that could not be cleanly unwrapped saved Potomatic's own batch markup, such as `<t i="15">`, into the `.po` file while the run reported success. Such a translation is now left blank, named in a warning and counted as failed, so the run exits `1` and the next run translates it again. It is not retried within the same run.
+* A reply wrapped in an outer tag such as `<translations>` was misread, putting the first string's own `<t i="1">` tag into its translation. Only a real `<t>` tag now starts a translation.
+
+### Changed
+
+* JSON output adds `strings_with_leaked_markup` to the validation counts, and the console summary reports "strings with leftover batch markup".
+
 ## 1.3.0 — 2026-07-28
 
 ### Upgrade notes
