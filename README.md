@@ -295,7 +295,7 @@ Potomatic translates through OpenAI. Set your key with `--api-key`, or in the en
 | ----------------------- | ----- | -------------------------------------------------------------------------------------------------------------- | ------- |
 | `--batch-size <number>` | `-b`  | Number of strings per translation batch (1-100). Larger batches reduce cost but increase risk of API failures. | `20`    |
 | `--jobs <number>`       | `-j`  | Maximum number of languages to translate in parallel (1-10)                                                    | `2`     |
-| `--timeout <number>`    | -     | Timeout for API requests in seconds (10-300)                                                                   | `60`    |
+| `--timeout <number>`    | -     | Timeout for API requests in seconds (10-300)                                                                   | `180`   |
 
 ### Processing Limits
 

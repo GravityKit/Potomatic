@@ -66,7 +66,7 @@ const envSchema = z.object({
 	BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(20),
 	CONCURRENT_JOBS: z.coerce.number().int().min(1).max(10).default(2),
 	TEMPERATURE: z.coerce.number().min(0).max(2).default(0.7),
-	TIMEOUT: z.coerce.number().int().min(10).max(300).default(60),
+	TIMEOUT: z.coerce.number().int().min(10).max(300).default(180),
 	MAX_TOKENS: z.coerce.number().int().min(1).max(32768).optional(),
 
 	// Retry settings.
