@@ -406,7 +406,9 @@ export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictio
 				// Form 0 validates against singular, forms 1+ against plural.
 				// For plural strings, form 0 (singular) may legitimately drop %d/%d
 				// when the language uses a word like "one" instead of the number.
-				const expectedPh = fi === 0 ? singularPh : pluralPh;
+				// A language with one plural form (Japanese, Chinese, Korean) uses form 0 for
+				// every count, so it validates against the plural.
+				const expectedPh = fi === 0 && pluralCount !== 1 ? singularPh : pluralPh;
 				const transPlaceholders = extractPlaceholders(translation);
 
 				let isValid = expectedPh === transPlaceholders;

@@ -504,6 +504,20 @@ describe('placeholder validation', () => {
 			expect(translations[0].msgstr[1]).toBe('');
 		});
 
+		it('should accept the only Japanese form keeping %d when the singular source has none (pluralCount=1)', () => {
+			const batch = [{ msgid: 'One file', msgid_plural: '%d files' }];
+			const { translations } = parseXmlResponse(xml([['%d個のファイル']]), batch, 1, mockLogger);
+
+			expect(translations[0].msgstr).toEqual(['%d個のファイル']);
+		});
+
+		it('should reject the only Japanese form dropping %d when the singular source has none (pluralCount=1)', () => {
+			const batch = [{ msgid: 'One file', msgid_plural: '%d files' }];
+			const { translations } = parseXmlResponse(xml([['1つのファイル']]), batch, 1, mockLogger);
+
+			expect(translations[0].msgstr).toEqual(['']);
+		});
+
 		it('should NOT allow Japanese f0 to drop %d (pluralCount=1)', () => {
 			const batch = [{ msgid: '%d item', msgid_plural: '%d items' }];
 			const forms = ['アイテム'];
