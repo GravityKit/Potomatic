@@ -2,6 +2,12 @@
 
 ## Develop
 
+### Upgrade notes
+
+* **Models that OpenAI has already shut down, or shuts down on December 11, 2026, are no longer accepted:** `gpt-4.1-nano`, `o3-mini`, `o4-mini`, `o3`, `gpt-5`, `gpt-5-mini` and `gpt-5-nano`. A configuration naming one now fails at start-up with a list of supported models.
+* **Models with a later shutdown date still work and print a warning at start-up:** `gpt-4.1` and `gpt-4.1-mini` (January 14, 2027), and `gpt-5.1` and `gpt-5.4-nano` (April 1, 2027). The warning names OpenAI's replacement.
+* **Models missing from the price list are now costed at the highest listed rate**, so `--max-cost` stops early rather than late. Previously they were costed at `gpt-5.4-mini`'s rate, below most current models.
+
 ### Fixed
 
 * A model reply that could not be cleanly unwrapped saved Potomatic's own batch markup, such as `<t i="15">`, into the `.po` file while the run reported success. Such a translation is now left blank, named in a warning and counted as failed, so the run exits `1` and the next run translates it again. It is not retried within the same run.
@@ -16,6 +22,8 @@
 
 ### Changed
 
+* OpenAI models and prices updated to November 2026. Added `gpt-6-luna`, `gpt-6-sol`, `gpt-6-astra`, `gpt-6.1-terra`, `gpt-6.1-sol`, `gpt-6.2-sol` and `gpt-6.2-astra`. The GPT-5.6 prices drop to OpenAI's current rates.
+* A dated model name such as `gpt-5.4-mini-2026-03-17` is accepted and priced as the listed model, without `--allow-unknown-model`.
 * JSON output adds `strings_with_leaked_markup` to the validation counts, and the console summary reports "strings with leftover batch markup".
 
 ## 1.3.0 — 2026-07-28

@@ -20,7 +20,7 @@ const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
 // Override any of these with AB_MODEL_A, AB_MODEL_B, AB_TEMP_A, AB_TEMP_B, AB_LANG.
 const TEST_CONFIG = {
 	model_a: process.env.AB_MODEL_A || DEFAULT_MODEL,
-	model_b: process.env.AB_MODEL_B || 'gpt-4.1-mini',
+	model_b: process.env.AB_MODEL_B || 'gpt-6-luna',
 	model_a_temperature: process.env.AB_TEMP_A ? Number(process.env.AB_TEMP_A) : 0.7,
 	model_b_temperature: process.env.AB_TEMP_B ? Number(process.env.AB_TEMP_B) : 0.7,
 	target_language: process.env.AB_LANG || 'ru',

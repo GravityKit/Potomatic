@@ -1,19 +1,47 @@
 {
-	"lastUpdated": "2026-07-28",
-	"source": "https://platform.openai.com/docs/pricing",
-	"note": "Prices are per 1,000 tokens in USD. Standard tier, short context. These model keys also define which models the OpenAI provider accepts, so only chat-completions-capable models belong here.",
+	"lastUpdated": "2026-11-27",
+	"source": "https://developers.openai.com/api/docs/pricing",
+	"note": "Prices are per 1,000 tokens in USD. Standard tier, short context. These model keys also define which models the OpenAI provider accepts, so only chat-completions-capable models belong here. A model with \"shutdown\" is deprecated by OpenAI: Potomatic warns at start-up and the entry is removed in the first release after that date.",
 	"models": {
+		"gpt-6.2-astra": {
+			"prompt": 0.008,
+			"completion": 0.04
+		},
+		"gpt-6.2-sol": {
+			"prompt": 0.002,
+			"completion": 0.01
+		},
+		"gpt-6.1-sol": {
+			"prompt": 0.002,
+			"completion": 0.01
+		},
+		"gpt-6.1-terra": {
+			"prompt": 0.001,
+			"completion": 0.005
+		},
+		"gpt-6-astra": {
+			"prompt": 0.01,
+			"completion": 0.05
+		},
+		"gpt-6-sol": {
+			"prompt": 0.002,
+			"completion": 0.01
+		},
+		"gpt-6-luna": {
+			"prompt": 0.0001,
+			"completion": 0.0005
+		},
 		"gpt-5.6-sol": {
-			"prompt": 0.005,
-			"completion": 0.03
+			"prompt": 0.004,
+			"completion": 0.02
 		},
 		"gpt-5.6-terra": {
-			"prompt": 0.0025,
-			"completion": 0.015
+			"prompt": 0.002,
+			"completion": 0.012
 		},
 		"gpt-5.6-luna": {
-			"prompt": 0.001,
-			"completion": 0.006
+			"prompt": 0.0002,
+			"completion": 0.0012
 		},
 		"gpt-5.5": {
 			"prompt": 0.005,
@@ -27,58 +55,38 @@
 			"prompt": 0.00075,
 			"completion": 0.0045
 		},
-		"gpt-5.4-nano": {
-			"prompt": 0.0002,
-			"completion": 0.00125
-		},
 		"gpt-5.2": {
 			"prompt": 0.00175,
 			"completion": 0.014
 		},
 		"gpt-5.1": {
 			"prompt": 0.00125,
-			"completion": 0.01
+			"completion": 0.01,
+			"shutdown": "2027-04-01",
+			"replacement": "gpt-6-sol"
 		},
-		"gpt-5": {
-			"prompt": 0.00125,
-			"completion": 0.01
-		},
-		"gpt-5-mini": {
-			"prompt": 0.00025,
-			"completion": 0.002
-		},
-		"gpt-5-nano": {
-			"prompt": 0.00005,
-			"completion": 0.0004
+		"gpt-5.4-nano": {
+			"prompt": 0.0002,
+			"completion": 0.00125,
+			"shutdown": "2027-04-01",
+			"replacement": "gpt-6-luna"
 		},
 		"gpt-4.1": {
 			"prompt": 0.002,
-			"completion": 0.008
+			"completion": 0.008,
+			"shutdown": "2027-01-14",
+			"replacement": "gpt-6-luna"
 		},
 		"gpt-4.1-mini": {
 			"prompt": 0.0004,
-			"completion": 0.0016
-		},
-		"gpt-4.1-nano": {
-			"prompt": 0.0001,
-			"completion": 0.0004
-		},
-		"o4-mini": {
-			"prompt": 0.0011,
-			"completion": 0.0044
-		},
-		"o3": {
-			"prompt": 0.002,
-			"completion": 0.008
-		},
-		"o3-mini": {
-			"prompt": 0.0011,
-			"completion": 0.0044
+			"completion": 0.0016,
+			"shutdown": "2027-01-14",
+			"replacement": "gpt-6-luna"
 		}
 	},
 	"fallback": {
-		"prompt": 0.00075,
-		"completion": 0.0045,
-		"note": "Used for unknown models, based on gpt-5.4-mini"
+		"prompt": 0.01,
+		"completion": 0.05,
+		"note": "Used for models missing from this file: the highest rate listed, so cost estimates and --max-cost never undercount."
 	}
 }

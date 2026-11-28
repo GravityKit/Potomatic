@@ -92,27 +92,48 @@ const CUSTOM_TEMPERATURE_PATTERN = new RegExp('^(?:gpt-4\\.1(?:-(?:mini|nano))?|
  */
 export const FALLBACK_PRICING = {
 	models: {
-		'gpt-5.6-sol': { prompt: 0.005, completion: 0.03 },
-		'gpt-5.6-terra': { prompt: 0.0025, completion: 0.015 },
-		'gpt-5.6-luna': { prompt: 0.001, completion: 0.006 },
+		'gpt-6.2-astra': { prompt: 0.008, completion: 0.04 },
+		'gpt-6.2-sol': { prompt: 0.002, completion: 0.01 },
+		'gpt-6.1-sol': { prompt: 0.002, completion: 0.01 },
+		'gpt-6.1-terra': { prompt: 0.001, completion: 0.005 },
+		'gpt-6-astra': { prompt: 0.01, completion: 0.05 },
+		'gpt-6-sol': { prompt: 0.002, completion: 0.01 },
+		'gpt-6-luna': { prompt: 0.0001, completion: 0.0005 },
+		'gpt-5.6-sol': { prompt: 0.004, completion: 0.02 },
+		'gpt-5.6-terra': { prompt: 0.002, completion: 0.012 },
+		'gpt-5.6-luna': { prompt: 0.0002, completion: 0.0012 },
 		'gpt-5.5': { prompt: 0.005, completion: 0.03 },
 		'gpt-5.4': { prompt: 0.0025, completion: 0.015 },
 		'gpt-5.4-mini': { prompt: 0.00075, completion: 0.0045 },
-		'gpt-5.4-nano': { prompt: 0.0002, completion: 0.00125 },
 		'gpt-5.2': { prompt: 0.00175, completion: 0.014 },
-		'gpt-5.1': { prompt: 0.00125, completion: 0.01 },
-		'gpt-5': { prompt: 0.00125, completion: 0.01 },
-		'gpt-5-mini': { prompt: 0.00025, completion: 0.002 },
-		'gpt-5-nano': { prompt: 0.00005, completion: 0.0004 },
-		'gpt-4.1': { prompt: 0.002, completion: 0.008 },
-		'gpt-4.1-mini': { prompt: 0.0004, completion: 0.0016 },
-		'gpt-4.1-nano': { prompt: 0.0001, completion: 0.0004 },
-		'o4-mini': { prompt: 0.0011, completion: 0.0044 },
-		o3: { prompt: 0.002, completion: 0.008 },
-		'o3-mini': { prompt: 0.0011, completion: 0.0044 },
+		'gpt-5.1': { prompt: 0.00125, completion: 0.01, shutdown: '2027-04-01', replacement: 'gpt-6-sol' },
+		'gpt-5.4-nano': { prompt: 0.0002, completion: 0.00125, shutdown: '2027-04-01', replacement: 'gpt-6-luna' },
+		'gpt-4.1': { prompt: 0.002, completion: 0.008, shutdown: '2027-01-14', replacement: 'gpt-6-luna' },
+		'gpt-4.1-mini': { prompt: 0.0004, completion: 0.0016, shutdown: '2027-01-14', replacement: 'gpt-6-luna' },
 	},
-	fallback: { prompt: 0.00075, completion: 0.0045 },
+	fallback: { prompt: 0.01, completion: 0.05 },
 };
+
+/**
+ * Returns the catalogue key for a model, so a dated snapshot such as `gpt-5.4-mini-2026-03-17`
+ * is priced and accepted as `gpt-5.4-mini`.
+ *
+ * @since TBD
+ *
+ * @param {string} model   - Model identifier.
+ * @param {Object} catalog - Pricing entries keyed by model.
+ *
+ * @return {string} The catalogue key, or the model unchanged when neither form is listed.
+ */
+export function getCatalogModelName(model, catalog) {
+	if (!model || !catalog || catalog[model]) {
+		return model;
+	}
+
+	const undated = model.replace(new RegExp(SNAPSHOT_SUFFIX), '');
+
+	return catalog[undated] ? undated : model;
+}
 
 /**
  * Every model this provider accepts, used when the pricing file cannot be read.
@@ -158,13 +179,13 @@ export function getEncodingForModel(model) {
 }
 
 /**
- * Indicates whether a model accepts an explicit `temperature` value.
+ * Indicates whether a model accepts the legacy `max_tokens` parameter.
  *
  * @since 1.3.0
  *
  * @param {string} model - Model identifier.
  *
- * @return {boolean} True when a custom temperature may be sent.
+ * @return {boolean} True when `max_tokens` may be sent instead of `max_completion_tokens`.
  */
 export function supportsLegacyMaxTokens(model) {
 	return LEGACY_MAX_TOKENS_PATTERN.test(model || '');

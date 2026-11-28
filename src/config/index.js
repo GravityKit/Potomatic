@@ -289,7 +289,7 @@ export function parseCliArguments() {
 		.option('-k, --api-key <key>', 'OpenAI API key (overrides POTOMATIC_OPENAI_API_KEY, OPENAI_API_KEY and POTOMATIC_API_KEY env vars)')
 		.option('-m, --model <model>', 'AI model name (e.g., "gpt-5.4-mini")', DEFAULTS.MODEL)
 		.option('--allow-unknown-model', 'Accept a model that is not in the pricing catalogue, costed at the fallback rate', DEFAULTS.ALLOW_UNKNOWN_MODEL)
-		.option('--temperature <number>', 'Creativity level (0.0-2.0); lower = more deterministic, higher = more creative', (val) => Math.max(0, Math.min(2, parseFloat(val))), DEFAULTS.TEMPERATURE)
+		.option('--temperature <number>', 'Creativity level (0.0-2.0); lower = more deterministic, higher = more creative. Ignored by models that accept only their default, including every GPT-6 model', (val) => Math.max(0, Math.min(2, parseFloat(val))), DEFAULTS.TEMPERATURE)
 		.option('-F, --force-translate', 'Re-translate all strings, ignoring any existing translations', DEFAULTS.FORCE_TRANSLATE)
 		.option('--input-po-path <path>', 'Path to an existing `.po` file to use as a base for merging', DEFAULTS.INPUT_PO_PATH)
 

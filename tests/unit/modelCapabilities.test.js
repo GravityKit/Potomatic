@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
-import { buildRequestParams, supportsCustomTemperature, getEncodingForModel, DEFAULT_MODEL, FALLBACK_PRICING, KNOWN_MODELS, REASONING_HEADROOM_TOKENS } from '../../src/providers/openai/modelCapabilities.js';
+import { buildRequestParams, supportsCustomTemperature, getEncodingForModel, getCatalogModelName, DEFAULT_MODEL, FALLBACK_PRICING, KNOWN_MODELS, REASONING_HEADROOM_TOKENS } from '../../src/providers/openai/modelCapabilities.js';
 import { OpenAIProvider } from '../../src/providers/openai/OpenAIProvider.js';
 
 const PRICING = JSON.parse(readFileSync(new URL('../../config/openai-pricing.json', import.meta.url)));
@@ -26,6 +26,13 @@ const TEMPERATURE_SUPPORT = {
 	'gpt-5.6-sol': false,
 	'gpt-5.6-terra': false,
 	'gpt-5.6-luna': false,
+	'gpt-6-luna': false,
+	'gpt-6-sol': false,
+	'gpt-6-astra': false,
+	'gpt-6.1-terra': false,
+	'gpt-6.1-sol': false,
+	'gpt-6.2-sol': false,
+	'gpt-6.2-astra': false,
 	'gpt-5': false,
 	'gpt-5-mini': false,
 	'gpt-5-nano': false,
@@ -160,6 +167,10 @@ describe('modelCapabilities', () => {
 		it('accepts a custom temperature, which the CLI sends by default', () => {
 			expect(supportsCustomTemperature(DEFAULT_MODEL)).toBe(true);
 		});
+
+		it('has no announced shutdown date', () => {
+			expect(PRICING.models[DEFAULT_MODEL].shutdown).toBeUndefined();
+		});
 	});
 });
 
@@ -176,7 +187,7 @@ describe('catalog admission', () => {
 	}
 
 	it('still offers a usable model on every retained family', () => {
-		for (const family of ['gpt-4.1', 'gpt-5', 'gpt-5.1', 'gpt-5.2', 'gpt-5.4', 'gpt-5.5', 'gpt-5.6', 'o3', 'o4']) {
+		for (const family of ['gpt-4.1', 'gpt-5.1', 'gpt-5.2', 'gpt-5.4', 'gpt-5.5', 'gpt-5.6', 'gpt-6', 'gpt-6.1', 'gpt-6.2']) {
 			expect(
 				KNOWN_MODELS.some((m) => m.startsWith(family)),
 				family
@@ -200,6 +211,48 @@ describe('catalog admission', () => {
 		const provider = new OpenAIProvider({ maxTokens: 500 }, { debug() {}, warn() {} });
 
 		expect(provider._calculateMaxTokens('gpt-5-nano', 5)).toBe(500);
+	});
+});
+
+describe('pricing fallback and deprecated models', () => {
+	const warnings = [];
+	const provider = (model, config = {}) => {
+		const instance = new OpenAIProvider({ apiKey: 'k', model, ...config }, { debug() {}, warn: (m) => warnings.push(m) });
+
+		instance.providerPricing = PRICING;
+
+		return instance;
+	};
+
+	it('prices unknown models at or above every listed rate, so --max-cost never undercounts', () => {
+		for (const [model, rates] of Object.entries(PRICING.models)) {
+			expect(PRICING.fallback.prompt, model).toBeGreaterThanOrEqual(rates.prompt);
+			expect(PRICING.fallback.completion, model).toBeGreaterThanOrEqual(rates.completion);
+		}
+	});
+
+	it('names a listed replacement for every model with a shutdown date', () => {
+		for (const [model, entry] of Object.entries(PRICING.models).filter(([, e]) => e.shutdown)) {
+			expect(entry.shutdown, model).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+			expect(PRICING.models, model).toHaveProperty(entry.replacement);
+		}
+	});
+
+	it('accepts and prices a dated snapshot as its listed model', () => {
+		expect(getCatalogModelName('gpt-5.4-mini-2026-03-17', PRICING.models)).toBe('gpt-5.4-mini');
+		expect(getCatalogModelName('gpt-9-2026-03-17', PRICING.models)).toBe('gpt-9-2026-03-17');
+		expect(provider('gpt-5.4-mini-2026-03-17').validateConfig({ apiKey: 'k', model: 'gpt-5.4-mini-2026-03-17' }).isValid).toBe(true);
+		expect(provider('x').getModelPricing('gpt-5.4-mini-2026-03-17')).toEqual(PRICING.models['gpt-5.4-mini']);
+	});
+
+	it('warns at start-up about a model OpenAI is shutting down, and about an unlisted one allowed by the flag', () => {
+		warnings.length = 0;
+		provider('gpt-4.1-mini')._warnAboutModel('gpt-4.1-mini');
+		provider('gpt-9-imaginary')._warnAboutModel('gpt-9-imaginary');
+		provider('gpt-9-imaginary', { allowUnknownModel: true })._warnAboutModel('gpt-9-imaginary');
+		provider(DEFAULT_MODEL)._warnAboutModel(DEFAULT_MODEL);
+
+		expect(warnings).toEqual(['OpenAI shuts down gpt-4.1-mini on 2027-01-14. Switch to gpt-6-luna before then.', "gpt-9-imaginary is not in Potomatic's price list, so costs and --max-cost use the highest listed rate as an upper estimate."]);
 	});
 });
 

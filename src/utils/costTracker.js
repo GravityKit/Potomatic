@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { FALLBACK_PRICING as OPENAI_FALLBACK_PRICING } from '../providers/openai/modelCapabilities.js';
+import { FALLBACK_PRICING as OPENAI_FALLBACK_PRICING, getCatalogModelName } from '../providers/openai/modelCapabilities.js';
 
 /**
  * Cost Tracking Utility.
@@ -134,7 +134,7 @@ export function calculateCost(usage, providerName, model) {
 	const totalTokens = usage.total_tokens || promptTokens + completionTokens;
 
 	const pricingData = loadProviderPricingData(providerName);
-	const modelPricing = pricingData.models[model] || pricingData.fallback;
+	const modelPricing = pricingData.models[getCatalogModelName(model, pricingData.models)] || pricingData.fallback;
 
 	const promptCost = (promptTokens / 1000) * modelPricing.prompt;
 	const completionCost = (completionTokens / 1000) * modelPricing.completion;

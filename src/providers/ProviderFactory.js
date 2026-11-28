@@ -68,7 +68,7 @@ export class ProviderFactory {
 			{
 				name: 'openai',
 				displayName: 'OpenAI',
-				description: 'OpenAI GPT models (GPT-5.6, GPT-5.4, GPT-4.1, etc.)',
+				description: 'OpenAI GPT models (GPT-6.x, GPT-5.x, etc.)',
 				status: 'implemented',
 				models: [...KNOWN_MODELS].sort(),
 				configExample: {

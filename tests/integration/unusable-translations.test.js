@@ -31,7 +31,7 @@ describe('Unusable translations are not saved or kept', () => {
 		config = {
 			provider: 'openai',
 			apiKey: 'test-api-key',
-			model: 'gpt-4.1-mini',
+			model: 'gpt-5.4-mini',
 			temperature: 0.1,
 			timeout: 60,
 			batchSize: 10,

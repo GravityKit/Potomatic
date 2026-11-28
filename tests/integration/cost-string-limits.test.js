@@ -18,7 +18,7 @@ describe('Cost and String Limits Integration Tests', () => {
 		config = {
 			provider: 'openai',
 			apiKey: 'test-api-key',
-			model: 'gpt-4.1-mini',
+			model: 'gpt-5.4-mini',
 			temperature: 0.1,
 			timeout: 60,
 			batchSize: 3,
@@ -187,7 +187,7 @@ describe('Cost and String Limits Integration Tests', () => {
 		});
 
 		it('should track costs accurately across multiple batches', async () => {
-			config.maxCostRemaining = 0.001; // Larger budget for multiple batches
+			config.maxCostRemaining = 0.003; // Larger budget for multiple batches
 			const processor = await setupLanguageProcessor();
 
 			// Queue responses for both batches (5 strings total)
@@ -254,7 +254,7 @@ describe('Cost and String Limits Integration Tests', () => {
 		});
 
 		it('should handle cost limits when batches fail', async () => {
-			config.maxCost = 0.001; // Cost limit
+			config.maxCost = 0.003; // Cost limit
 			const orchestrator = await setupOrchestrator();
 
 			// First language fails on both batches, second succeeds on both batches

@@ -17,7 +17,7 @@ describe('Retry Logic Integration Tests', () => {
 
 		config = {
 			apiKey: 'test-api-key',
-			model: 'gpt-4.1-mini',
+			model: 'gpt-5.4-mini',
 			temperature: 0.1,
 			timeout: 60,
 			batchSize: 3,
