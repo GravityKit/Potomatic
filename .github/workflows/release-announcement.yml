@@ -1,0 +1,37 @@
+name: Release announcement
+
+# Posts each published GitHub release to a Slack workflow webhook.
+# Requires the SLACK_RELEASE_NOTIFICATION_WEBHOOK repository secret.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to announce, such as v1.4.0
+        required: true
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18.x'
+
+      - name: Read the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json tagName,url,body > "$RUNNER_TEMP/release.json"
+
+      - name: Post to Slack
+        env:
+          SLACK_RELEASE_NOTIFICATION_WEBHOOK: ${{ secrets.SLACK_RELEASE_NOTIFICATION_WEBHOOK }}
+        run: node .github/scripts/announce-release.js "$RUNNER_TEMP/release.json"
