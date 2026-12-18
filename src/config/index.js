@@ -288,6 +288,7 @@ export function parseCliArguments() {
 		.addOption(new Option('--provider <provider>', 'AI provider.').default(DEFAULTS.PROVIDER).hideHelp())
 		.option('-k, --api-key <key>', 'OpenAI API key (overrides POTOMATIC_OPENAI_API_KEY, OPENAI_API_KEY and POTOMATIC_API_KEY env vars)')
 		.option('-m, --model <model>', 'AI model name (e.g., "gpt-5.4-mini")', DEFAULTS.MODEL)
+		.option('--fallback-model <model>', 'Model asked once more for strings the main model still gets wrong after asking again, such as words in another alphabet (e.g., "gpt-5.4")')
 		.option('--allow-unknown-model', 'Accept a model that is not in the pricing catalogue, costed at the highest listed rate', DEFAULTS.ALLOW_UNKNOWN_MODEL)
 		.option('--temperature <number>', 'Creativity level (0.0-2.0); lower = more deterministic, higher = more creative. Ignored by models that accept only their default, including every GPT-6 model', (val) => Math.max(0, Math.min(2, parseFloat(val))), DEFAULTS.TEMPERATURE)
 		.option('-F, --force-translate', 'Re-translate all strings, ignoring any existing translations', DEFAULTS.FORCE_TRANSLATE)
@@ -440,6 +441,7 @@ export function createConfiguration(options) {
 		provider,
 		apiKey,
 		model: options.model || DEFAULTS.MODEL,
+		fallbackModel: options.fallbackModel || null,
 		allowUnknownModel: options.allowUnknownModel || DEFAULTS.ALLOW_UNKNOWN_MODEL,
 
 		potFilePath: options.potFilePath || DEFAULTS.POT_FILE_PATH,

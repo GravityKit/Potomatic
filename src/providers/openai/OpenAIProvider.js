@@ -117,6 +117,7 @@ export class OpenAIProvider extends Provider {
 
 		await this._loadProviderPricing('openai');
 		this._warnAboutModel(this.config.model);
+		this._warnAboutModel(this.config.fallbackModel);
 
 		this.logger.debug(`OpenAI provider initialized with model: ${this.config.model}`);
 	}
@@ -171,10 +172,15 @@ export class OpenAIProvider extends Provider {
 
 		const supportedModels = this.getSupportedModels();
 
-		const catalogModel = getCatalogModelName(config.model, this.providerPricing?.models);
+		for (const [option, model] of [
+			['--model', config.model],
+			['--fallback-model', config.fallbackModel],
+		]) {
+			const catalogModel = getCatalogModelName(model, this.providerPricing?.models);
 
-		if (config.model && !supportedModels.includes(catalogModel) && !config.allowUnknownModel) {
-			errors.push(`Unsupported model: ${config.model}. Supported: ${supportedModels.join(', ')}. Pass --allow-unknown-model to use it anyway.`);
+			if (model && !supportedModels.includes(catalogModel) && !config.allowUnknownModel) {
+				errors.push(`Unsupported model for ${option}: ${model}. Supported: ${supportedModels.join(', ')}. Pass --allow-unknown-model to use it anyway.`);
+			}
 		}
 
 		if (config.temperature !== undefined && (config.temperature < 0 || config.temperature > 2)) {
@@ -207,51 +213,83 @@ export class OpenAIProvider extends Provider {
 	 * @return {Promise<Object>} Translation result.
 	 */
 	async translateBatch(batch, targetLang, model, systemPrompt, maxRetries, retryDelayMs, timeout, isDryRun, retryProgressCallback = null, debugConfig = null, pluralCount = 1) {
-		const request = (items) => this._requestBatch(items, targetLang, model, systemPrompt, maxRetries, retryDelayMs, timeout, isDryRun, retryProgressCallback, debugConfig, pluralCount);
+		const request = (items, requestModel = model) => this._requestBatch(items, targetLang, requestModel, systemPrompt, maxRetries, retryDelayMs, timeout, isDryRun, retryProgressCallback, debugConfig, pluralCount);
 		const result = await request(batch);
 		const missing = result.success && !result.isDryRun ? result.missingIndexes || [] : [];
+		const rejected = result.validationStats?.stringsWithForeignScript || 0;
 
-		// Only a reply that stopped partway is asked again; an empty one fails as before.
-		if (missing.length === 0 || missing.length === batch.length) {
+		// A reply that stopped partway, or had answers that were rejected, is asked again. An
+		// empty reply fails as before.
+		if (missing.length === 0 || (missing.length === batch.length && rejected === 0)) {
 			return result;
 		}
 
 		// The reply usually stops on the string it was writing, and the same string can stop it
 		// again. So that string is asked for on its own and the rest together, and one string
 		// that trips the model fails alone instead of taking the rest with it.
-		this.logger.warn(`The reply for ${targetLang} left out ${missing.length} of ${batch.length} strings. Asking again for those.`);
+		this.logger.warn(`The reply for ${targetLang} left out or got wrong ${missing.length} of ${batch.length} strings. Asking again for those.`);
 
 		const [stoppedAt, ...rest] = missing;
 		const combined = { ...result, translations: [...result.translations], missingIndexes: [] };
 
 		for (const group of [[stoppedAt], rest]) {
-			if (group.length === 0) {
-				continue;
-			}
+			await this._askAgain(batch, group, combined, request, model, targetLang);
+		}
 
-			const retry = await request(group.map((index) => batch[index]));
+		const fallbackModel = this.config.fallbackModel;
 
-			combined.cost = addCosts(combined.cost, retry.cost, model);
+		// Some strings trip the main model every time, such as a Hindi word it keeps putting in a
+		// Spanish sentence. A stronger model gets most of them right.
+		if (fallbackModel && fallbackModel !== model && combined.missingIndexes.length > 0) {
+			const group = combined.missingIndexes;
 
-			if (!retry.success) {
-				this.logger.warn(`Asking again for ${group.length} string(s) in ${targetLang} failed: ${retry.error}`);
-				combined.missingIndexes.push(...group);
-
-				continue;
-			}
-
-			group.forEach((batchIndex, retryIndex) => {
-				combined.translations[batchIndex] = retry.translations[retryIndex];
-			});
-
-			combined.usage = addUsage(combined.usage, retry.usage);
-			combined.validationStats = mergeValidationStats(combined.validationStats, retry.validationStats);
-			combined.missingIndexes.push(...(retry.missingIndexes || []).map((retryIndex) => group[retryIndex]));
+			this.logger.warn(`${model} still got ${group.length} string(s) in ${targetLang} wrong. Asking ${fallbackModel}.`);
+			combined.missingIndexes = [];
+			await this._askAgain(batch, group, combined, (items) => request(items, fallbackModel), fallbackModel, targetLang);
 		}
 
 		combined.missingIndexes.sort((a, b) => a - b);
 
 		return combined;
+	}
+
+	/**
+	 * Asks again for some strings of a batch and merges the answers into the combined result.
+	 *
+	 * @since TBD
+	 *
+	 * @param {Array}    batch      - The whole batch.
+	 * @param {Array}    group      - Indexes in the batch to ask for.
+	 * @param {Object}   combined   - Result being built; its translations, cost, usage, stats and missingIndexes are updated.
+	 * @param {Function} request    - Sends a list of items and returns a parsed result.
+	 * @param {string}   model      - Model the request uses, for the cost record.
+	 * @param {string}   targetLang - Target language code, for the log.
+	 *
+	 * @return {Promise<void>}
+	 */
+	async _askAgain(batch, group, combined, request, model, targetLang) {
+		if (group.length === 0) {
+			return;
+		}
+
+		const retry = await request(group.map((index) => batch[index]));
+
+		combined.cost = addCosts(combined.cost, retry.cost, model);
+
+		if (!retry.success) {
+			this.logger.warn(`Asking again for ${group.length} string(s) in ${targetLang} failed: ${retry.error}`);
+			combined.missingIndexes.push(...group);
+
+			return;
+		}
+
+		group.forEach((batchIndex, retryIndex) => {
+			combined.translations[batchIndex] = retry.translations[retryIndex];
+		});
+
+		combined.usage = addUsage(combined.usage, retry.usage);
+		combined.validationStats = mergeValidationStats(combined.validationStats, retry.validationStats);
+		combined.missingIndexes.push(...(retry.missingIndexes || []).map((retryIndex) => group[retryIndex]));
 	}
 
 	/**

@@ -13,7 +13,7 @@
 export const VALIDATION_TYPES = {
 	stringsWithPluralIssues: 'strings with plural issues',
 	stringsWithLeakedMarkup: 'strings with leftover batch markup',
-	stringsWithForeignScript: 'strings with words in another alphabet',
+	stringsWithForeignScript: 'answers rejected for words in another alphabet',
 };
 
 /**

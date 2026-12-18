@@ -20,38 +20,38 @@ For improved results, consider refining your prompt, using a higher-tier model, 
 
 ## Table of Contents
 
-* [Key Features](#key-features)
-* [Prerequisites](#prerequisites)
-* [Setup](#setup)
-* [Quick Usage](#quick-usage)
-* [User Dictionaries](#user-dictionaries)
-* [Example Commands](#example-commands)
-  * [Dry‑run (no API calls, no files written)](#dryrun-no-api-calls-no-files-written)
-  * [Cost and string limits](#cost-and-string-limits)
-  * [Advanced options](#advanced-options)
-  * [WordPress plugin](#wordpress-plugin)
-  * [JSON output](#json-output)
-* [CLI Options Reference](#cli-options-reference)
-* [Supported Languages](#supported-languages)
-* [Configuration Files](#configuration-files)
-* [Available Scripts](#available-scripts)
-* [A/B Testing for Prompt Optimization](#ab-testing-for-prompt-optimization)
-* [Acknowledgments](#acknowledgments)
+- [Key Features](#key-features)
+- [Prerequisites](#prerequisites)
+- [Setup](#setup)
+- [Quick Usage](#quick-usage)
+- [User Dictionaries](#user-dictionaries)
+- [Example Commands](#example-commands)
+  - [Dry‑run (no API calls, no files written)](#dryrun-no-api-calls-no-files-written)
+  - [Cost and string limits](#cost-and-string-limits)
+  - [Advanced options](#advanced-options)
+  - [WordPress plugin](#wordpress-plugin)
+  - [JSON output](#json-output)
+- [CLI Options Reference](#cli-options-reference)
+- [Supported Languages](#supported-languages)
+- [Configuration Files](#configuration-files)
+- [Available Scripts](#available-scripts)
+- [A/B Testing for Prompt Optimization](#ab-testing-for-prompt-optimization)
+- [Acknowledgments](#acknowledgments)
 
 ---
 
 ## Key Features
 
-* **AI‑powered translations** – Translate into any language supported by OpenAI models.
-* **Smart batch handling** – Tune batch size, concurrency and retries for the right balance of cost and speed.
-* **Cost‑conscious execution** – Accurately estimate costs and tokens, and control the maximum cost of a job.
-* **Incremental & resumable workflows** – Resume interrupted jobs, merge with existing `.po` files, or force a re‑translation.
-* **Custom dictionaries** – Supply term mappings for consistent brand and technical vocabulary.
-* **Plural‑forms support** – Automatic plural rules for languages that require different word forms based on quantity.
-* **Dry‑run mode** – Estimate cost and tokens without making API calls or writing `.po` files.
-* **Detailed progress tracking** – Real‑time stats with four verbosity levels.
-* **Flexible output** – Console or JSON, with optional raw API logs for debugging.
-* **Everything is a flag** – Every knob exposed via CLI flags *and* env vars.
+- **AI‑powered translations** – Translate into any language supported by OpenAI models.
+- **Smart batch handling** – Tune batch size, concurrency and retries for the right balance of cost and speed.
+- **Cost‑conscious execution** – Accurately estimate costs and tokens, and control the maximum cost of a job.
+- **Incremental & resumable workflows** – Resume interrupted jobs, merge with existing `.po` files, or force a re‑translation.
+- **Custom dictionaries** – Supply term mappings for consistent brand and technical vocabulary.
+- **Plural‑forms support** – Automatic plural rules for languages that require different word forms based on quantity.
+- **Dry‑run mode** – Estimate cost and tokens without making API calls or writing `.po` files.
+- **Detailed progress tracking** – Real‑time stats with four verbosity levels.
+- **Flexible output** – Console or JSON, with optional raw API logs for debugging.
+- **Everything is a flag** – Every knob exposed via CLI flags _and_ env vars.
 
 ---
 
@@ -151,11 +151,11 @@ Each dictionary file is a plain JSON object:
 
 ```json
 {
-  "WordPress": "WordPress",
-  "Gravity Forms": "Gravity Forms",
-  "REST API": "REST API",
-  "Block Editor": "Block Editor",
-  "Multisite": "Multisite"
+	"WordPress": "WordPress",
+	"Gravity Forms": "Gravity Forms",
+	"REST API": "REST API",
+	"Block Editor": "Block Editor",
+	"Multisite": "Multisite"
 }
 ```
 
@@ -236,58 +236,59 @@ Using this example, "Block Editor" and other terms will not be translated to tar
 
 ### Required Options
 
-| Option                           | Short | Description                                                     | Default |
-| -------------------------------- | ----- | --------------------------------------------------------------- | ------- |
+| Option                           | Short | Description                                                                                                                                                                                                                                                  | Default |
+| -------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
 | `--target-languages <languages>` | `-l`  | Target language codes, comma-separated. **Accepts multiple formats**: WordPress locale (`fr_FR`, `es_ES`), ISO 639-1 (`fr`, `es`), ISO 639-2 (`fra`, `spa`), or language names (`French`, `Spanish`). See [supported languages](#supported-languages) below. | -       |
-| `--pot-file-path <path>`         | `-p`  | Path to the input `.pot` file containing source strings         | -       |
-| `--api-key <key>`                | `-k`  | OpenAI API key (precedence: CLI > `POTOMATIC_OPENAI_API_KEY` > `OPENAI_API_KEY` > `POTOMATIC_API_KEY` > `API_KEY`) | -       |
+| `--pot-file-path <path>`         | `-p`  | Path to the input `.pot` file containing source strings                                                                                                                                                                                                      | -       |
+| `--api-key <key>`                | `-k`  | OpenAI API key (precedence: CLI > `POTOMATIC_OPENAI_API_KEY` > `OPENAI_API_KEY` > `POTOMATIC_API_KEY` > `API_KEY`)                                                                                                                                           | -       |
 
 ### API Key
 
 Potomatic translates through OpenAI. Set your key with `--api-key`, or in the environment:
 
-| Variable                 | Notes                                            |
-| ------------------------ | ------------------------------------------------ |
-| `OPENAI_API_KEY`         | Standard key, shared with other tools             |
+| Variable                   | Notes                                                      |
+| -------------------------- | ---------------------------------------------------------- |
+| `OPENAI_API_KEY`           | Standard key, shared with other tools                      |
 | `POTOMATIC_OPENAI_API_KEY` | Use a different key for Potomatic than for everything else |
 
 `--api-key` takes precedence over both. A key is required unless you pass `--dry-run`.
 
 ### Model Settings
 
-| Option                     | Short | Description                                                                           | Default         |
-| -------------------------- | ----- | ------------------------------------------------------------------------------------- | --------------- |
-| `--model <model>`          | `-m`  | AI model name (e.g., "gpt-5.4-mini")                                                 | `gpt-5.4-mini`  |
-| `--temperature <number>`   | -     | Creativity level (0.0-2.0); ignored by models that accept only their default, including every GPT-6 model | `0.7`           |
-| `--max-tokens <number>`    | -     | Completion-token limit (1-32768); reasoning models get extra headroom automatically | Auto-calculated |
-| `--allow-unknown-model`    | -     | Accept a model that is not in the pricing catalogue, costed at the highest listed rate | `false`         |
-| `--source-language <lang>` | `-s`  | Source language code (default: "en")                                                  | `en`            |
+| Option                     | Short | Description                                                                                                                                                                                                            | Default         |
+| -------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `--model <model>`          | `-m`  | AI model name (e.g., "gpt-5.4-mini")                                                                                                                                                                                   | `gpt-5.4-mini`  |
+| `--temperature <number>`   | -     | Creativity level (0.0-2.0); ignored by models that accept only their default, including every GPT-6 model                                                                                                              | `0.7`           |
+| `--max-tokens <number>`    | -     | Completion-token limit (1-32768); reasoning models get extra headroom automatically                                                                                                                                    | Auto-calculated |
+| `--allow-unknown-model`    | -     | Accept a model that is not in the pricing catalogue, costed at the highest listed rate                                                                                                                                 | `false`         |
+| `--fallback-model <model>` | -     | Model asked once more for strings the main model still gets wrong after asking again, such as a word in another alphabet. Only those strings go to it, so a stronger, dearer model costs little here (e.g., "gpt-5.4") | None            |
+| `--source-language <lang>` | `-s`  | Source language code (default: "en")                                                                                                                                                                                   | `en`            |
 
 ### File Output Settings
 
-| Option                      | Short | Description                                                                                                            | Default       |
-| --------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `--output-dir <path>`       | `-o`  | Directory to save generated `.po` files for each language                                                              | `.`           |
-| `--output-format <format>`  | -     | Output format: `console` or `json` (default: console)                                                                  | `console`     |
-| `--output-file <path>`      | -     | Path to save JSON output (use stdout if not provided)                                                                  | -             |
-| `--po-file-prefix <prefix>` | -     | Prefix for each output `.po` file (e.g., "app-" → "app-fr_FR.po")                                                      | -             |
+| Option                      | Short | Description                                                                                                                                                         | Default       |
+| --------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `--output-dir <path>`       | `-o`  | Directory to save generated `.po` files for each language                                                                                                           | `.`           |
+| `--output-format <format>`  | -     | Output format: `console` or `json` (default: console)                                                                                                               | `console`     |
+| `--output-file <path>`      | -     | Path to save JSON output (use stdout if not provided)                                                                                                               | -             |
+| `--po-file-prefix <prefix>` | -     | Prefix for each output `.po` file (e.g., "app-" → "app-fr_FR.po")                                                                                                   | -             |
 | `--locale-format <format>`  | -     | **Controls output filename format only** (not input). Options: `wp_locale` (ru_RU), `iso_639_1` (ru), `iso_639_2` (rus), or `target_lang` (uses input format as-is) | `target_lang` |
 
 ### Translation Behavior
 
-| Option                   | Short | Description                                                   | Default |
-| ------------------------ | ----- | ------------------------------------------------------------- | ------- |
-| `--force-translate`      | `-F`  | Re-translate all strings, ignoring any existing translations  | `false` |
-| `--input-po-path <path>` | -     | Path to an existing `.po` file to use as a base for merging   | -       |
+| Option                     | Short | Description                                                       | Default                 |
+| -------------------------- | ----- | ----------------------------------------------------------------- | ----------------------- |
+| `--force-translate`        | `-F`  | Re-translate all strings, ignoring any existing translations      | `false`                 |
+| `--input-po-path <path>`   | -     | Path to an existing `.po` file to use as a base for merging       | -                       |
 | `--dictionary-path <path>` | -     | Directory containing dictionary files for consistent translations | `./config/dictionaries` |
-| `--use-dictionary`       | -     | Use the dictionary system for consistent translations         | `false` |
+| `--use-dictionary`         | -     | Use the dictionary system for consistent translations             | `false`                 |
 
 ### Configuration Files
 
-| Option                              | Short | Description                                                                     | Default                  |
-| ----------------------------------- | ----- | ------------------------------------------------------------------------------- | ------------------------ |
-| `--prompt-file-path <path>`         | -     | Path to the prompt.md file containing translation instructions                 | `./config/prompt.md`     |
-| `--po-header-template-path <path>`  | -     | Path to the po-header.json file containing custom PO file headers              | `./config/po-header.json`|
+| Option                             | Short | Description                                                       | Default                   |
+| ---------------------------------- | ----- | ----------------------------------------------------------------- | ------------------------- |
+| `--prompt-file-path <path>`        | -     | Path to the prompt.md file containing translation instructions    | `./config/prompt.md`      |
+| `--po-header-template-path <path>` | -     | Path to the po-header.json file containing custom PO file headers | `./config/po-header.json` |
 
 ### Performance & Concurrency
 
@@ -299,35 +300,35 @@ Potomatic translates through OpenAI. Set your key with `--api-key`, or in the en
 
 ### Processing Limits
 
-| Option                           | Short | Description                                                                             | Default |
-| -------------------------------- | ----- | --------------------------------------------------------------------------------------- | ------- |
+| Option                           | Short | Description                                                                            | Default |
+| -------------------------------- | ----- | -------------------------------------------------------------------------------------- | ------- |
 | `--max-strings-per-job <number>` | -     | Limit the number of strings translated per language (for testing)                      | -       |
 | `--max-total-strings <number>`   | -     | Limit total number of strings translated across all languages (processed sequentially) | -       |
-| `--max-cost <number>`            | -     | Limit total estimated translation cost in USD                                           | -       |
+| `--max-cost <number>`            | -     | Limit total estimated translation cost in USD                                          | -       |
 
 ### Error Handling & Retries
 
-| Option                        | Short | Description                                                                        | Default |
-| ----------------------------- | ----- | ---------------------------------------------------------------------------------- | ------- |
-| `--max-retries <number>`      | -     | Number of retry attempts per batch (0-10)                                         | `3`     |
-| `--retry-delay <number>`      | -     | Delay between retry attempts in milliseconds (500-30000)                          | `2000`  |
-| `--abort-on-failure`          | -     | Abort the entire translation run if any batch fails all retry attempts            | `false` |
-| `--skip-language-on-failure`  | -     | Skip current language on failure and continue with remaining languages            | `false` |
+| Option                       | Short | Description                                                            | Default |
+| ---------------------------- | ----- | ---------------------------------------------------------------------- | ------- |
+| `--max-retries <number>`     | -     | Number of retry attempts per batch (0-10)                              | `3`     |
+| `--retry-delay <number>`     | -     | Delay between retry attempts in milliseconds (500-30000)               | `2000`  |
+| `--abort-on-failure`         | -     | Abort the entire translation run if any batch fails all retry attempts | `false` |
+| `--skip-language-on-failure` | -     | Skip current language on failure and continue with remaining languages | `false` |
 
 ### Development & Debugging
 
-| Option                    | Short | Description                                                                                    | Default |
-| ------------------------- | ----- | ---------------------------------------------------------------------------------------------- | ------- |
-| `--verbose-level <level>` | `-v`  | Verbosity level: 0=errors, 1=normal, 2=verbose, 3=debug                                       | `1`     |
-| `--dry-run`               | -     | Simulate translation without API calls or writing `.po` files                                        | `false` |
-| `--save-debug-info`       | -     | Save detailed request/response logs to timestamped files in the `debug/` directory             | `false` |
+| Option                    | Short | Description                                                                        | Default |
+| ------------------------- | ----- | ---------------------------------------------------------------------------------- | ------- |
+| `--verbose-level <level>` | `-v`  | Verbosity level: 0=errors, 1=normal, 2=verbose, 3=debug                            | `1`     |
+| `--dry-run`               | -     | Simulate translation without API calls or writing `.po` files                      | `false` |
+| `--save-debug-info`       | -     | Save detailed request/response logs to timestamped files in the `debug/` directory | `false` |
 
 ### Testing & Simulation
 
-| Option                             | Short | Description                                                                | Default |
-| ---------------------------------- | ----- | -------------------------------------------------------------------------- | ------- |
-| `--test-retry-failure-rate <rate>` | -     | [Testing] Simulate API failure rate (0.0-1.0) to test retry logic         | -       |
-| `--test-allow-complete-failure`    | -     | [Testing] Allow complete failure of a batch (disables final fallback)     | `false` |
+| Option                             | Short | Description                                                           | Default |
+| ---------------------------------- | ----- | --------------------------------------------------------------------- | ------- |
+| `--test-retry-failure-rate <rate>` | -     | [Testing] Simulate API failure rate (0.0-1.0) to test retry logic     | -       |
+| `--test-allow-complete-failure`    | -     | [Testing] Allow complete failure of a batch (disables final fallback) | `false` |
 
 ### General
 
@@ -353,6 +354,7 @@ Potomatic translates through OpenAI. Set your key with `--api-key`, or in the en
 - **Language names**: `French`, `Spanish`, `German`, `Portuguese`, `Chinese`
 
 **Example**: All of the following specify French:
+
 ```bash
 ./potomatic -l fr_FR -p translations.pot
 ./potomatic -l fr -p translations.pot

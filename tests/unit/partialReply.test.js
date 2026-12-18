@@ -14,20 +14,25 @@ const batch = [{ msgid: 'One' }, { msgid: 'Two' }, { msgid: 'Three' }];
 describe('a reply that stops partway', () => {
 	let provider;
 	let requests;
+	let models;
 
 	beforeEach(async () => {
 		provider = new OpenAIProvider({ apiKey: 'test-key', model: 'gpt-5.4-mini', temperature: 0.1, timeout: 60 }, silentLogger);
 		await provider.initialize();
 
 		requests = [];
+		models = [];
 	});
 
-	const run = async (...responses) => {
+	const run = async (...responses) => runBatch(batch, ...responses);
+
+	const runBatch = async (items, ...responses) => {
 		provider.client = {
 			chat: {
 				completions: {
 					create: async (params) => {
 						requests.push(params.messages[params.messages.length - 1].content);
+						models.push(params.model);
 
 						const next = responses.shift();
 
@@ -41,7 +46,7 @@ describe('a reply that stops partway', () => {
 			},
 		};
 
-		return provider.translateBatch(batch, 'fr_FR', 'gpt-5.4-mini', 'Translate.', 0, 1, 60, false);
+		return provider.translateBatch(items, 'fr_FR', 'gpt-5.4-mini', 'Translate.', 0, 1, 60, false);
 	};
 
 	it('asks again for the string it stopped on alone and the rest together', async () => {
@@ -71,6 +76,34 @@ describe('a reply that stops partway', () => {
 		expect(result.validationStats.stringsWithForeignScript).toBe(1);
 		expect(requests).toHaveLength(2);
 		expect(requests[1]).toContain('>Two<');
+	});
+
+	it('asks again when every answer in the reply had a word in another alphabet', async () => {
+		const result = await runBatch([batch[0]], reply('<t i="1">Un अनुमति</t>'), reply('<t i="1">Un</t>'));
+
+		expect(result.translations[0].msgstr[0]).toBe('Un');
+		expect(result.missingIndexes).toEqual([]);
+		expect(requests).toHaveLength(2);
+	});
+
+	it('asks the fallback model for strings the main model still gets wrong', async () => {
+		provider.config.fallbackModel = 'gpt-5.4';
+
+		const result = await run(reply('<t i="1">Un</t><t i="2">Deux अनुमति</t><t i="3">Trois</t>'), reply('<t i="1">Deux अनुमति</t>'), reply('<t i="1">Deux</t>'));
+
+		expect(result.translations.map((t) => t.msgstr[0])).toEqual(['Un', 'Deux', 'Trois']);
+		expect(result.missingIndexes).toEqual([]);
+		expect(models).toEqual(['gpt-5.4-mini', 'gpt-5.4-mini', 'gpt-5.4']);
+		expect(requests[2]).toContain('>Two<');
+		expect(requests[2]).not.toContain('>One<');
+		expect(result.cost.totalCost).toBeGreaterThan(provider.calculateCost(reply('').usage, 'gpt-5.4').totalCost);
+	});
+
+	it('does not ask a fallback model when none is set', async () => {
+		const result = await run(reply('<t i="1">Un</t><t i="2">Deux अनुमति</t><t i="3">Trois</t>'), reply('<t i="1">Deux अनुमति</t>'));
+
+		expect(result.missingIndexes).toEqual([1]);
+		expect(models).toEqual(['gpt-5.4-mini', 'gpt-5.4-mini']);
 	});
 
 	it('charges every request', async () => {
