@@ -3,6 +3,72 @@ import { Provider } from '../base/Provider.js';
 import { DEFAULT_MODEL, FALLBACK_PRICING, KNOWN_MODELS, REASONING_HEADROOM_TOKENS, TRUNCATED_ERROR_CODE, buildRequestParams, getCatalogModelName, getEncodingForModel, supportsLegacyMaxTokens } from './modelCapabilities.js';
 import { buildTranslationMessages, parseXmlResponse } from '../../utils/xmlTranslation.js';
 import { loadDictionary, findDictionaryMatches } from '../../utils/dictionaryUtils.js';
+import { accumulateValidationStats, createEmptyValidationStats } from '../../utils/validationStats.js';
+
+const COST_FIELDS = ['promptTokens', 'completionTokens', 'totalTokens', 'promptCost', 'completionCost', 'totalCost'];
+const USAGE_FIELDS = ['prompt_tokens', 'completion_tokens', 'total_tokens'];
+
+/**
+ * Adds up two cost results from calculateCost(), such as a batch and its follow-up request.
+ *
+ * @since TBD
+ *
+ * @param {Object} first  - Cost of the first request.
+ * @param {Object} second - Cost of the second request.
+ * @param {string} model  - Model name, used when neither cost has one.
+ *
+ * @return {Object} Combined cost.
+ */
+function addCosts(first = {}, second = {}, model = '') {
+	const combined = { ...second, ...first, model: first.model || second.model || model };
+
+	for (const field of COST_FIELDS) {
+		combined[field] = (first[field] || 0) + (second[field] || 0);
+	}
+
+	delete combined.error;
+
+	return combined;
+}
+
+/**
+ * Adds up the token counts of two API usage objects.
+ *
+ * @since TBD
+ *
+ * @param {Object} first  - Usage of the first request.
+ * @param {Object} second - Usage of the second request.
+ *
+ * @return {Object} Combined usage.
+ */
+function addUsage(first = {}, second = {}) {
+	const combined = { ...first };
+
+	for (const field of USAGE_FIELDS) {
+		combined[field] = (first[field] || 0) + (second[field] || 0);
+	}
+
+	return combined;
+}
+
+/**
+ * Combines the validation stats of two requests without changing either.
+ *
+ * @since TBD
+ *
+ * @param {Object} first  - Stats of the first request.
+ * @param {Object} second - Stats of the second request.
+ *
+ * @return {Object} Combined stats.
+ */
+function mergeValidationStats(first, second) {
+	const combined = createEmptyValidationStats();
+
+	accumulateValidationStats(combined, first);
+	accumulateValidationStats(combined, second);
+
+	return combined;
+}
 
 /**
  * OpenAI Provider Implementation.
@@ -141,6 +207,63 @@ export class OpenAIProvider extends Provider {
 	 * @return {Promise<Object>} Translation result.
 	 */
 	async translateBatch(batch, targetLang, model, systemPrompt, maxRetries, retryDelayMs, timeout, isDryRun, retryProgressCallback = null, debugConfig = null, pluralCount = 1) {
+		const request = (items) => this._requestBatch(items, targetLang, model, systemPrompt, maxRetries, retryDelayMs, timeout, isDryRun, retryProgressCallback, debugConfig, pluralCount);
+		const result = await request(batch);
+		const missing = result.success && !result.isDryRun ? result.missingIndexes || [] : [];
+
+		// Only a reply that stopped partway is asked again; an empty one fails as before.
+		if (missing.length === 0 || missing.length === batch.length) {
+			return result;
+		}
+
+		// The reply usually stops on the string it was writing, and the same string can stop it
+		// again. So that string is asked for on its own and the rest together, and one string
+		// that trips the model fails alone instead of taking the rest with it.
+		this.logger.warn(`The reply for ${targetLang} left out ${missing.length} of ${batch.length} strings. Asking again for those.`);
+
+		const [stoppedAt, ...rest] = missing;
+		const combined = { ...result, translations: [...result.translations], missingIndexes: [] };
+
+		for (const group of [[stoppedAt], rest]) {
+			if (group.length === 0) {
+				continue;
+			}
+
+			const retry = await request(group.map((index) => batch[index]));
+
+			combined.cost = addCosts(combined.cost, retry.cost, model);
+
+			if (!retry.success) {
+				this.logger.warn(`Asking again for ${group.length} string(s) in ${targetLang} failed: ${retry.error}`);
+				combined.missingIndexes.push(...group);
+
+				continue;
+			}
+
+			group.forEach((batchIndex, retryIndex) => {
+				combined.translations[batchIndex] = retry.translations[retryIndex];
+			});
+
+			combined.usage = addUsage(combined.usage, retry.usage);
+			combined.validationStats = mergeValidationStats(combined.validationStats, retry.validationStats);
+			combined.missingIndexes.push(...(retry.missingIndexes || []).map((retryIndex) => group[retryIndex]));
+		}
+
+		combined.missingIndexes.sort((a, b) => a - b);
+
+		return combined;
+	}
+
+	/**
+	 * Sends one batch to the API, retrying failed calls, and parses the reply.
+	 *
+	 * @since TBD
+	 *
+	 * @see translateBatch() for the parameters.
+	 *
+	 * @return {Promise<Object>} Translation result, with missingIndexes for strings the reply left out.
+	 */
+	async _requestBatch(batch, targetLang, model, systemPrompt, maxRetries, retryDelayMs, timeout, isDryRun, retryProgressCallback = null, debugConfig = null, pluralCount = 1) {
 		let dictionaryMatches = [];
 
 		if (this.config.useDictionary) {
@@ -466,7 +589,7 @@ export class OpenAIProvider extends Provider {
 				}
 
 				// Parse response.
-				const { translations, validationStats } = this._parseApiResponse(response.choices[0].message.content, batch, pluralCount, dictionaryCount);
+				const { translations, validationStats, missingIndexes } = this._parseApiResponse(response.choices[0].message.content, batch, pluralCount, dictionaryCount);
 
 				// Debug: Log parsed translations at verbose level.3.
 				this.logger.debug('=== PARSED TRANSLATIONS ===');
@@ -494,6 +617,7 @@ export class OpenAIProvider extends Provider {
 					},
 					dictionaryCount,
 					validationStats,
+					missingIndexes,
 				};
 			} catch (error) {
 				lastError = error;
@@ -645,16 +769,15 @@ export class OpenAIProvider extends Provider {
 	 * @param {number} pluralCount - Number of plural forms for target language.
 	 * @param {number} dictionaryCount - Number of dictionary entries to skip.
 	 *
-	 * @return {Object} Object with translations array and validationStats.
+	 * @return {Object} Object with translations array, validationStats and missingIndexes.
 	 *
 	 * @private
 	 */
 	_parseApiResponse(responseContent, batch, pluralCount, dictionaryCount = 0) {
 		try {
 			const verbosityLevel = this.config.verboseLevel || 1;
-			const { translations, validationStats } = parseXmlResponse(responseContent, batch, pluralCount, this.logger, dictionaryCount, verbosityLevel);
 
-			return { translations, validationStats };
+			return parseXmlResponse(responseContent, batch, pluralCount, this.logger, dictionaryCount, verbosityLevel);
 		} catch (error) {
 			if ((this.config.verboseLevel || 1) >= 2) {
 				this.logger.warn(`Failed to parse API response: ${error.message}`);
@@ -672,6 +795,7 @@ export class OpenAIProvider extends Provider {
 					excessForms: 0,
 					incompleteForms: 0,
 				},
+				missingIndexes: batch.map((_, index) => index),
 			};
 		}
 	}

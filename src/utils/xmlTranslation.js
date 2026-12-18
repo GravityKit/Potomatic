@@ -251,7 +251,7 @@ function validatePluralForms(forms, originalMsgid, expectedCount, itemId, logger
  * @param {number} dictionaryCount - Number of dictionary entries to skip.
  * @param {number} verbosityLevel - Logger verbosity level (0-3). Warnings shown at level 2+.
  *
- * @return {Object} Object with translations array and validationStats.
+ * @return {Object} Object with translations array, validationStats and missingIndexes (batch indexes the reply has no block for).
  */
 export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictionaryCount = 0, verbosityLevel = 1) {
 	const result = batch.map((entry) => ({
@@ -260,13 +260,15 @@ export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictio
 	}));
 
 	const validationStats = createEmptyValidationStats();
+	const answered = new Set();
+	const listMissing = () => batch.map((_, index) => index).filter((index) => !answered.has(index));
 
 	if (!xmlResponse || xmlResponse.trim() === '') {
 		if (verbosityLevel >= 2) {
 			logger.warn('Empty XML response received');
 		}
 
-		return { translations: result, validationStats };
+		return { translations: result, validationStats, missingIndexes: listMissing() };
 	}
 
 	try {
@@ -278,7 +280,7 @@ export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictio
 				logger.warn('No translation blocks found in XML response');
 			}
 
-			return { translations: result, validationStats };
+			return { translations: result, validationStats, missingIndexes: listMissing() };
 		}
 
 		translationBlocks.forEach((block) => {
@@ -304,6 +306,8 @@ export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictio
 
 				return;
 			}
+
+			answered.add(batchIndex);
 
 			// Tolerate stray characters inside the tag (models occasionally emit `<f0">`);
 			// a strict match drops the whole entry to the singular branch and blanks every form.
@@ -513,13 +517,13 @@ export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictio
 			}
 		}
 
-		return { translations: result, validationStats };
+		return { translations: result, validationStats, missingIndexes: listMissing() };
 	} catch (error) {
 		if (verbosityLevel >= 2) {
 			logger.warn(`Failed to parse XML response: ${error.message}`);
 		}
 
-		return { translations: result, validationStats };
+		return { translations: result, validationStats, missingIndexes: listMissing() };
 	}
 }
 
