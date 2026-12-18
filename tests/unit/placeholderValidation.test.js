@@ -170,6 +170,37 @@ describe('extractPlaceholders', () => {
 			expect(translations[0].msgstr[0]).toBe('%%s est littéral');
 		});
 	});
+
+	describe('percent sign before a space (plain text)', () => {
+		it.each([
+			['100% stacked', '100 % gestapelt'],
+			['100% bars', '100-%-Balken'],
+			['Show % change', 'Änderung in % anzeigen'],
+			['Shows progress, such as “88% of goal”.', 'Zeigt den Fortschritt, etwa „88 % des Ziels“.'],
+			['% Failed', '% fehlgeschlagen'],
+		])('should keep the translation of "%s"', (msgid, translation) => {
+			const { logger, warnings } = createSpyLogger();
+			const { translations } = parseXmlResponse(xml([translation]), [{ msgid }], 2, logger);
+
+			expect(translations[0].msgstr[0]).toBe(translation);
+			expect(warnings).toHaveLength(0);
+		});
+
+		it('should still blank a translation that adds a real placeholder', () => {
+			const { translations } = parseXmlResponse(xml(['100 % gestapelt %s']), [{ msgid: '100% stacked' }], 2, mockLogger);
+
+			expect(translations[0].msgstr[0]).toBe('');
+		});
+
+		it('should still check real placeholders beside a plain percent sign', () => {
+			const batch = [{ msgid: '%1$s (%2$s% of target)' }];
+			const kept = parseXmlResponse(xml(['%1$s (%2$s % des Ziels)']), batch, 2, mockLogger);
+			const dropped = parseXmlResponse(xml(['%1$s (% des Ziels)']), batch, 2, mockLogger);
+
+			expect(kept.translations[0].msgstr[0]).toBe('%1$s (%2$s % des Ziels)');
+			expect(dropped.translations[0].msgstr[0]).toBe('');
+		});
+	});
 });
 
 // ---------------------------------------------------------------------------

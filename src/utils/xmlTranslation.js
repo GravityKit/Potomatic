@@ -457,7 +457,7 @@ export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictio
 							const transCount = transFreq[ph] || 0;
 
 							if (transCount < count) {
-								const isNumeric = /^%(?:\d+\$)?[-+0 '#]*(?:\*|\d+)?(?:\.(?:\*|\d+))?[dfueEfFgGuxX]$/.test(ph);
+								const isNumeric = /^%(?:\d+\$)?[-+0'#]*(?:\*|\d+)?(?:\.(?:\*|\d+))?[dfueEfFgGuxX]$/.test(ph);
 
 								if (!isNumeric || transCount !== 0) {
 									// Non-numeric dropped, or numeric partially dropped.
@@ -525,11 +525,12 @@ function extractPlaceholders(text) {
 		return '';
 	}
 
-	// Full PHP sprintf format: %[position$][flags][width][.precision]type
+	// PHP sprintf format: %[position$][flags][width][.precision]type
 	// First replace %% with a sentinel to avoid false matches, then extract.
+	// The space flag is left out: in "100% stacked" or "Show % change" the % is text.
 	const cleaned = text.replace(/%%/g, '\x00\x00');
 
-	return (cleaned.match(/%(?:\d+\$)?[-+0 '#]*(?:\*|\d+)?(?:\.(?:\*|\d+))?[bcdeEfFgGosuxX]/g) || []).sort().join(',');
+	return (cleaned.match(/%(?:\d+\$)?[-+0'#]*(?:\*|\d+)?(?:\.(?:\*|\d+))?[bcdeEfFgGosuxX]/g) || []).sort().join(',');
 }
 
 /**
