@@ -54,8 +54,44 @@ const OTHER_SCRIPTS = {
 	zh: ['Han'],
 };
 
+/** ISO 15924 script subtags a locale can name, such as "uz_Cyrl" or "zh-Hant". */
+const SCRIPT_SUBTAGS = {
+	arab: ['Arabic'],
+	armn: ['Armenian'],
+	beng: ['Bengali'],
+	cyrl: ['Cyrillic'],
+	deva: ['Devanagari'],
+	ethi: ['Ethiopic'],
+	geor: ['Georgian'],
+	grek: ['Greek'],
+	gujr: ['Gujarati'],
+	guru: ['Gurmukhi'],
+	hang: ['Hangul'],
+	hani: ['Han'],
+	hans: ['Han'],
+	hant: ['Han'],
+	hebr: ['Hebrew'],
+	hira: ['Hiragana'],
+	jpan: ['Han', 'Hiragana', 'Katakana'],
+	kana: ['Katakana'],
+	khmr: ['Khmer'],
+	knda: ['Kannada'],
+	kore: ['Hangul', 'Han'],
+	laoo: ['Lao'],
+	mlym: ['Malayalam'],
+	mymr: ['Myanmar'],
+	sinh: ['Sinhala'],
+	taml: ['Tamil'],
+	telu: ['Telugu'],
+	thai: ['Thai'],
+	tibt: ['Tibetan'],
+};
+
+/** A Greek letter with no Greek letter next to it, such as π, Δ or the μ in "10 μm". */
+const LONE_GREEK_LETTER = /(?<!\p{Script=Greek})\p{Script=Greek}(?!\p{Script=Greek})/gu;
+
 /**
- * Lists the alphabets a text uses.
+ * Lists the alphabets a text uses. A lone Greek letter counts as a symbol, not as Greek.
  *
  * @since TBD
  *
@@ -64,7 +100,30 @@ const OTHER_SCRIPTS = {
  * @return {Set<string>} Unicode script names.
  */
 function scriptsIn(text) {
-	return new Set(SCRIPT_PATTERNS.filter(([, pattern]) => pattern.test(text)).map(([script]) => script));
+	const cleaned = text.replace(LONE_GREEK_LETTER, '');
+
+	return new Set(SCRIPT_PATTERNS.filter(([, pattern]) => pattern.test(cleaned)).map(([script]) => script));
+}
+
+/**
+ * Turns a source string into the characters it shows: numeric HTML entities, even ones written
+ * as "&amp;#3609;", become their characters, and compatibility forms such as the micro sign "µ"
+ * become the letters they stand for.
+ *
+ * @since TBD
+ *
+ * @param {string} text - Source text.
+ *
+ * @return {string} Decoded text.
+ */
+function decodeSource(text) {
+	return text
+		.replace(/&(?:amp;)*#(x[0-9a-f]+|\d+);/gi, (match, code) => {
+			const point = code[0].toLowerCase() === 'x' ? parseInt(code.slice(1), 16) : parseInt(code, 10);
+
+			return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : match;
+		})
+		.normalize('NFKC');
 }
 
 /**
@@ -85,13 +144,15 @@ export function findForeignScripts(translation, entry, targetLang) {
 		return [];
 	}
 
-	const language = targetLang.toLowerCase().split(/[_-]/)[0];
+	const [language, ...subtags] = targetLang.toLowerCase().split(/[_-]/);
 
 	if (!LATIN_LANGUAGES.includes(language) && !OTHER_SCRIPTS[language]) {
 		return [];
 	}
 
-	const allowed = new Set(['Latin', ...(OTHER_SCRIPTS[language] || []), ...scriptsIn(`${entry.msgid || ''} ${entry.msgid_plural || ''}`)]);
+	// A locale such as "uz_Cyrl" names its alphabet.
+	const named = subtags.flatMap((subtag) => SCRIPT_SUBTAGS[subtag] || []);
+	const allowed = new Set(['Latin', ...(OTHER_SCRIPTS[language] || []), ...named, ...scriptsIn(decodeSource(`${entry.msgid || ''} ${entry.msgid_plural || ''}`))]);
 
 	return [...scriptsIn(translation)].filter((script) => !allowed.has(script));
 }

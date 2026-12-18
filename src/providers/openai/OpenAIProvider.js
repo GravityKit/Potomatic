@@ -20,7 +20,10 @@ const USAGE_FIELDS = ['prompt_tokens', 'completion_tokens', 'total_tokens'];
  * @return {Object} Combined cost.
  */
 function addCosts(first = {}, second = {}, model = '') {
-	const combined = { ...second, ...first, model: first.model || second.model || model };
+	// A request that failed before any tokens were billed used no model worth naming.
+	const secondName = second.model || ((second.totalTokens || 0) > 0 ? model : '');
+	const names = [...new Set([first.model || model, secondName].flatMap((name) => (name ? name.split(', ') : [])))];
+	const combined = { ...second, ...first, model: names.join(', ') };
 
 	for (const field of COST_FIELDS) {
 		combined[field] = (first[field] || 0) + (second[field] || 0);
@@ -249,6 +252,28 @@ export class OpenAIProvider extends Provider {
 		}
 
 		combined.missingIndexes.sort((a, b) => a - b);
+
+		// An answer rejected for its alphabet and then fixed by asking again was not blanked in the
+		// end, and one rejected on every try was blanked once.
+		const stillBlank = new Set(combined.missingIndexes.map((index) => batch[index].msgid.substring(0, 100)));
+		const listed = new Set();
+
+		combined.validationStats = {
+			...combined.validationStats,
+			blankedStrings: (combined.validationStats?.blankedStrings || []).filter((blanked) => {
+				if (blanked.reason !== 'script') {
+					return true;
+				}
+
+				if (!stillBlank.has(blanked.msgid) || listed.has(blanked.msgid)) {
+					return false;
+				}
+
+				listed.add(blanked.msgid);
+
+				return true;
+			}),
+		};
 
 		return combined;
 	}

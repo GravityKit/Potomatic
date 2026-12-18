@@ -333,18 +333,16 @@ export function countUntranslatedStrings(poData) {
 
 /**
  * Says why a saved msgstr is not a real translation: a "[DRY RUN] Would translate" placeholder
- * that a 1.3.0 dry run wrote, Potomatic batch markup that a malformed reply left behind, or
- * words in an alphabet the target language does not use.
+ * that a 1.3.0 dry run wrote, or Potomatic batch markup that a malformed reply left behind.
  *
  * @since 1.4.0
  *
- * @param {Array<string>} msgstr     - Saved msgstr forms.
- * @param {Object}        entry      - Entry with msgid and optional msgid_plural.
- * @param {string}        targetLang - Target locale.
+ * @param {Array<string>} msgstr - Saved msgstr forms.
+ * @param {Object}        entry  - Entry with msgid and optional msgid_plural.
  *
  * @return {string|null} Reason in plain words, or null when the translation can be kept.
  */
-function getUnusableTranslationReason(msgstr, entry, targetLang = '') {
+function getUnusableTranslationReason(msgstr, entry) {
 	if (msgstr.some((str) => str && str.startsWith('[DRY RUN] Would translate: "'))) {
 		return 'a dry-run placeholder';
 	}
@@ -353,12 +351,6 @@ function getUnusableTranslationReason(msgstr, entry, targetLang = '') {
 
 	if (leakedTags.length > 0) {
 		return `leftover batch markup (${leakedTags.join(' ')})`;
-	}
-
-	const foreign = [...new Set(msgstr.flatMap((str) => findForeignScripts(str, entry, targetLang)))];
-
-	if (foreign.length > 0) {
-		return `words in another alphabet (${foreign.join(', ')})`;
 	}
 
 	return null;
@@ -481,12 +473,19 @@ export function mergePoData(basePotData, existingPoData, localLogger, targetLang
 				continue;
 			}
 
-			const unusableReason = getUnusableTranslationReason(existingEntry.msgstr, potEntry, targetLanguage);
+			const unusableReason = getUnusableTranslationReason(existingEntry.msgstr, potEntry);
 
 			if (unusableReason) {
 				localLogger?.warn?.(`Not keeping the saved translation of "${msgid.substring(0, 50)}": it holds ${unusableReason}. It will be translated again.`);
 
 				continue;
+			}
+
+			// A person may have written it on purpose, so it is kept and only pointed out.
+			const foreign = [...new Set(existingEntry.msgstr.flatMap((str) => findForeignScripts(str, potEntry, targetLanguage)))];
+
+			if (foreign.length > 0) {
+				localLogger?.warn?.(`Keeping the saved translation of "${msgid.substring(0, 50)}", which has words in another alphabet (${foreign.join(', ')}). Remove it from the .po file to translate it again.`);
 			}
 
 			// Handle plural forms correctly.

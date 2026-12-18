@@ -208,8 +208,11 @@ export function createCostAccumulator() {
 					acc.totalCost += cost.totalCost || 0;
 					acc.requestCount += 1;
 
-					if (cost.model && !acc.models.includes(cost.model)) {
-						acc.models.push(cost.model);
+					// A batch that asked a fallback model names both, such as "gpt-5.4-mini, gpt-5.4".
+					for (const name of (cost.model || '').split(', ').filter(Boolean)) {
+						if (!acc.models.includes(name)) {
+							acc.models.push(name);
+						}
 					}
 
 					// Preserve dry-run flag if any cost entry is from dry-run.

@@ -97,6 +97,30 @@ describe('a reply that stops partway', () => {
 		expect(requests[2]).toContain('>Two<');
 		expect(requests[2]).not.toContain('>One<');
 		expect(result.cost.totalCost).toBeGreaterThan(provider.calculateCost(reply('').usage, 'gpt-5.4').totalCost);
+		expect(result.cost.model).toBe('gpt-5.4-mini, gpt-5.4');
+	});
+
+	it('lists a string as blanked only when it is still blank at the end, and once', async () => {
+		const fixed = await run(reply('<t i="1">Un</t><t i="2">Deux अनुमति</t><t i="3">Trois</t>'), reply('<t i="1">Deux</t>'));
+
+		expect(fixed.validationStats.blankedStrings).toEqual([]);
+
+		requests = [];
+
+		const stuck = await run(reply('<t i="1">Un</t><t i="2">Deux अनुमति</t><t i="3">Trois</t>'), reply('<t i="1">Deux अनुमति</t>'));
+
+		expect(stuck.validationStats.blankedStrings.map((b) => b.msgid)).toEqual(['Two']);
+		expect(stuck.validationStats.stringsWithForeignScript).toBe(2);
+	});
+
+	it('does not name a fallback model that billed nothing', async () => {
+		provider.config.fallbackModel = 'gpt-5.4';
+
+		const result = await run(reply('<t i="1">Un</t><t i="2">Deux अनुमति</t><t i="3">Trois</t>'), reply('<t i="1">Deux अनुमति</t>'), new Error('Network down'));
+
+		expect(models).toEqual(['gpt-5.4-mini', 'gpt-5.4-mini', 'gpt-5.4']);
+		expect(result.missingIndexes).toEqual([1]);
+		expect(result.cost.model).toBe('gpt-5.4-mini');
 	});
 
 	it('does not ask a fallback model when none is set', async () => {
