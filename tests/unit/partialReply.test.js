@@ -64,6 +64,15 @@ describe('a reply that stops partway', () => {
 		expect(result.missingIndexes).toEqual([1]);
 	});
 
+	it('asks again for a translation with a word in another alphabet', async () => {
+		const result = await run(reply('<t i="1">Un</t><t i="2">Deux अनुमति</t><t i="3">Trois</t>'), reply('<t i="1">Deux</t>'));
+
+		expect(result.translations.map((t) => t.msgstr[0])).toEqual(['Un', 'Deux', 'Trois']);
+		expect(result.validationStats.stringsWithForeignScript).toBe(1);
+		expect(requests).toHaveLength(2);
+		expect(requests[1]).toContain('>Two<');
+	});
+
 	it('charges every request', async () => {
 		const result = await run(reply('<t i="1">Un</t>', 40), reply('<t i="1">Deux</t>', 30), reply('<t i="1">Trois</t>', 30));
 

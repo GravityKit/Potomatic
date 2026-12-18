@@ -284,7 +284,7 @@ export class OpenAIProvider extends Provider {
 			return this._handleDryRun(messages, model, batch, pluralCount, dictionaryCount);
 		}
 
-		return await this._makeApiCallWithRetries(messages, model, batch, maxRetries, retryDelayMs, retryProgressCallback, debugConfig, pluralCount, dictionaryCount);
+		return await this._makeApiCallWithRetries(messages, model, batch, maxRetries, retryDelayMs, retryProgressCallback, debugConfig, pluralCount, dictionaryCount, targetLang);
 	}
 
 	/**
@@ -523,12 +523,14 @@ export class OpenAIProvider extends Provider {
 	 * @param {Function} retryProgressCallback - Optional callback for retry progress updates.
 	 * @param {Object} debugConfig - Optional debug configuration object.
 	 * @param {number} pluralCount - Number of plural forms for target language.
+	 * @param {number} dictionaryCount - Number of dictionary entries before the batch.
+	 * @param {string} targetLang - Target locale, used to find words in the wrong alphabet.
 	 *
 	 * @return {Promise<Object>} API call result.
 	 *
 	 * @private
 	 */
-	async _makeApiCallWithRetries(messages, model, batch, maxRetries, retryDelayMs, retryProgressCallback = null, debugConfig = null, pluralCount = 1, dictionaryCount = 0) {
+	async _makeApiCallWithRetries(messages, model, batch, maxRetries, retryDelayMs, retryProgressCallback = null, debugConfig = null, pluralCount = 1, dictionaryCount = 0, targetLang = '') {
 		let lastError = null;
 		let attemptsMade = 0;
 		let failedUsage = null;
@@ -589,7 +591,7 @@ export class OpenAIProvider extends Provider {
 				}
 
 				// Parse response.
-				const { translations, validationStats, missingIndexes } = this._parseApiResponse(response.choices[0].message.content, batch, pluralCount, dictionaryCount);
+				const { translations, validationStats, missingIndexes } = this._parseApiResponse(response.choices[0].message.content, batch, pluralCount, dictionaryCount, targetLang);
 
 				// Debug: Log parsed translations at verbose level.3.
 				this.logger.debug('=== PARSED TRANSLATIONS ===');
@@ -773,11 +775,11 @@ export class OpenAIProvider extends Provider {
 	 *
 	 * @private
 	 */
-	_parseApiResponse(responseContent, batch, pluralCount, dictionaryCount = 0) {
+	_parseApiResponse(responseContent, batch, pluralCount, dictionaryCount = 0, targetLang = '') {
 		try {
 			const verbosityLevel = this.config.verboseLevel || 1;
 
-			return parseXmlResponse(responseContent, batch, pluralCount, this.logger, dictionaryCount, verbosityLevel);
+			return parseXmlResponse(responseContent, batch, pluralCount, this.logger, dictionaryCount, verbosityLevel, targetLang);
 		} catch (error) {
 			if ((this.config.verboseLevel || 1) >= 2) {
 				this.logger.warn(`Failed to parse API response: ${error.message}`);

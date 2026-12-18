@@ -7,6 +7,7 @@
 
 import { getLanguageName } from './languageMapping.js';
 import { createEmptyValidationStats } from './validationStats.js';
+import { findForeignScripts } from './scriptCheck.js';
 
 /**
  * A PHP sprintf placeholder up to its type letter: %[position$][flags][width][.precision].
@@ -250,10 +251,12 @@ function validatePluralForms(forms, originalMsgid, expectedCount, itemId, logger
  * @param {Object} logger         - Logger instance.
  * @param {number} dictionaryCount - Number of dictionary entries to skip.
  * @param {number} verbosityLevel - Logger verbosity level (0-3). Warnings shown at level 2+.
+ * @param {string} targetLang     - Target locale, used to find words in the wrong alphabet.
  *
- * @return {Object} Object with translations array, validationStats and missingIndexes (batch indexes the reply has no block for).
+ * @return {Object} Object with translations array, validationStats and missingIndexes (batch indexes
+ *                  with no usable answer: left out of the reply, or written partly in another alphabet).
  */
-export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictionaryCount = 0, verbosityLevel = 1) {
+export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictionaryCount = 0, verbosityLevel = 1, targetLang = '') {
 	const result = batch.map((entry) => ({
 		msgid: entry.msgid,
 		msgstr: Array(entry.msgid_plural ? pluralCount : 1).fill(''),
@@ -402,6 +405,30 @@ export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictio
 				msgid: entry.msgid.substring(0, 100),
 				reason: 'markup',
 				found: leakedTags.join(' '),
+			});
+		}
+
+		// Post-process: reject translations with words in an alphabet the language does not use,
+		// such as "No tienes अनुमति para editar". A second request usually gets them right.
+		for (let idx = 0; idx < result.length; idx++) {
+			const entry = batch[idx];
+			const foreign = [...new Set(result[idx].msgstr.flatMap((translation) => findForeignScripts(translation, entry, targetLang)))];
+
+			if (foreign.length === 0) {
+				continue;
+			}
+
+			if (verbosityLevel >= 1) {
+				logger.warn(`Words in another alphabet (${foreign.join(', ')}) in translation of "${entry.msgid.substring(0, 50)}...". Blanking translation.`);
+			}
+
+			result[idx].msgstr = result[idx].msgstr.map(() => '');
+			answered.delete(idx);
+			validationStats.stringsWithForeignScript++;
+			validationStats.blankedStrings.push({
+				msgid: entry.msgid.substring(0, 100),
+				reason: 'script',
+				found: foreign.join(', '),
 			});
 		}
 

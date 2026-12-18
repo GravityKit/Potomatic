@@ -115,6 +115,18 @@ describe('Unusable translations are not saved or kept', () => {
 		expect(await savedMsgstrs()).toEqual(FRENCH);
 	});
 
+	it('translates again a string an older run saved with a word in another alphabet', async () => {
+		await writeExistingPo([FRENCH[0], 'Bienvenue dans notre अनुमति', ...FRENCH.slice(2)]);
+
+		const exitCode = await run([`<t i="1">${FRENCH[1]}</t>`]);
+		const request = mockClient.lastRequest.messages.at(-1).content;
+
+		expect(exitCode).toBe(0);
+		expect(request).toContain('Welcome');
+		expect(request).not.toContain('Hello World');
+		expect(await savedMsgstrs()).toEqual(FRENCH);
+	});
+
 	it('keeps a saved translation whose markup is also in the source', async () => {
 		await fs.writeFile(config.potFilePath, ['msgid ""', 'msgstr ""', '"Content-Type: text/plain; charset=UTF-8\\n"', '', 'msgid "Add a <source> element"', 'msgstr ""', ''].join('\n'));
 		await fs.writeFile(outputFile, ['msgid ""', 'msgstr ""', '"Content-Type: text/plain; charset=UTF-8\\n"', '', 'msgid "Add a <source> element"', 'msgstr "Ajouter un élément <source>"', ''].join('\n'));

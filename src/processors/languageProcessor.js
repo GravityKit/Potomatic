@@ -525,6 +525,12 @@ export class LanguageProcessor {
 						continue;
 					}
 
+					if (b.reason === 'script') {
+						this.logger.warn(`  "${b.msgid}": words in another alphabet (${b.found})`);
+
+						continue;
+					}
+
 					this.logger.warn(`  "${b.msgid}" [form ${b.form}]: placeholder mismatch, expected [${b.expected}], got [${b.got}]`);
 				}
 			}
