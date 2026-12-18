@@ -1,5 +1,19 @@
 # Changelog
 
+## Develop
+
+### Added
+
+* `--fallback-model <model>`: strings the main model still gets wrong after it is asked again go once to this model, such as `gpt-5.4`. Only those strings reach it. In a test of 59 strings that `gpt-5.4-mini` got wrong on every try, `gpt-5.4` as the fallback fixed all but one, at about half the cost of sending all 59 to `gpt-5.4`.
+* JSON output adds `strings_with_foreign_script` to the validation counts, and `models_used` names the fallback model when it was billed.
+
+### Fixed
+
+* A percent sign followed by a space and a letter, as in "100% stacked", "88% of goal" or "Show % change", was read as a placeholder such as `% s`. A correct translation that spaced it differently, such as "100 % empilé", failed the placeholder check and was left blank. In one plugin this blanked 7 to 15 strings in every language. Such a percent sign is now plain text.
+* The same happened with a hyphen after the percent sign, as in Hungarian "100%-os" or Norwegian "100 %-søyler". A `-` flag now makes a placeholder only with a width, such as `%-10s`.
+* A reply that stopped partway through a batch left the rest of the batch blank. The strings it left out are now asked for again: the one it stopped on alone, the rest together, so a string that trips the model fails alone.
+* A translation with a word from another language in another alphabet, such as "No tienes अनुमति para editar" in Spanish or "Auswahltекст" in German, was saved as finished. Such an answer is now left blank and asked for again. Lone Greek letters such as π or μ, any alphabet the source itself uses (including letters written as HTML entities), and the alphabet a locale names, such as `uz_Cyrl`, are allowed. A translation saved by an earlier run is kept, with a warning that names it.
+
 ## 1.4.0 — 2026-11-28
 
 ### Upgrade notes
