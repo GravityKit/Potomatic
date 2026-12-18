@@ -178,6 +178,9 @@ describe('extractPlaceholders', () => {
 			['Show % change', 'Änderung in % anzeigen'],
 			['Shows progress, such as “88% of goal”.', 'Zeigt den Fortschritt, etwa „88 % des Ziels“.'],
 			['% Failed', '% fehlgeschlagen'],
+			['100% stacked', '100%-os halmozott'],
+			['100% bars', '100 %-søyler'],
+			['Show % change', 'Vis %-endring'],
 		])('should keep the translation of "%s"', (msgid, translation) => {
 			const { logger, warnings } = createSpyLogger();
 			const { translations } = parseXmlResponse(xml([translation]), [{ msgid }], 2, logger);
@@ -198,6 +201,15 @@ describe('extractPlaceholders', () => {
 			const dropped = parseXmlResponse(xml(['%1$s (% des Ziels)']), batch, 2, mockLogger);
 
 			expect(kept.translations[0].msgstr[0]).toBe('%1$s (%2$s % des Ziels)');
+			expect(dropped.translations[0].msgstr[0]).toBe('');
+		});
+
+		it('should still read a left-justified placeholder with a width', () => {
+			const batch = [{ msgid: 'Name: %-10s' }];
+			const kept = parseXmlResponse(xml(['Nom : %-10s']), batch, 2, mockLogger);
+			const dropped = parseXmlResponse(xml(['Nom :']), batch, 2, mockLogger);
+
+			expect(kept.translations[0].msgstr[0]).toBe('Nom : %-10s');
 			expect(dropped.translations[0].msgstr[0]).toBe('');
 		});
 	});
