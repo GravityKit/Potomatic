@@ -561,6 +561,33 @@ describe('placeholder validation', () => {
 			expect(translations[0].msgstr).toEqual(['']);
 		});
 
+		it.each([
+			['Russian', ['%d файл', '%d файла', '%d файлов']],
+			['French', ['%d fichier', '%d fichiers']],
+			['Arabic', ['%d ملف', 'ملف واحد', 'ملفان', '%d ملفات', '%d ملفًا', '%d ملف']],
+		])('should accept %s f0 keeping %%d when only the plural source has it', (language, forms) => {
+			const batch = [{ msgid: 'One file', msgid_plural: '%d files' }];
+			const { translations, validationStats } = parseXmlResponse(xml([forms]), batch, forms.length, mockLogger);
+
+			expect(translations[0].msgstr).toEqual(forms);
+			expect(validationStats.blankedStrings).toEqual([]);
+		});
+
+		it('should still accept f0 without %d when the singular source has none', () => {
+			const batch = [{ msgid: 'One file', msgid_plural: '%d files' }];
+			const forms = ['Eine Datei', '%d Dateien'];
+			const { translations } = parseXmlResponse(xml([forms]), batch, 2, mockLogger);
+
+			expect(translations[0].msgstr).toEqual(forms);
+		});
+
+		it('should reject f0 with a placeholder that neither source has', () => {
+			const batch = [{ msgid: 'One file', msgid_plural: '%d files' }];
+			const { translations } = parseXmlResponse(xml([['%s файл', '%d файла', '%d файлов']]), batch, 3, mockLogger);
+
+			expect(translations[0].msgstr).toEqual(['', '', '']);
+		});
+
 		it('should NOT allow Japanese f0 to drop %d (pluralCount=1)', () => {
 			const batch = [{ msgid: '%d item', msgid_plural: '%d items' }];
 			const forms = ['アイテム'];
