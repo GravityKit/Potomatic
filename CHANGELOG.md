@@ -13,6 +13,7 @@
 * The same happened with a hyphen after the percent sign, as in Hungarian "100%-os" or Norwegian "100 %-søyler". A `-` flag now makes a placeholder only with a width, such as `%-10s`.
 * A reply that stopped partway through a batch left the rest of the batch blank. The strings it left out are now asked for again: the one it stopped on alone, the rest together, so a string that trips the model fails alone.
 * A translation with a word from another language in another alphabet, such as "No tienes अनुमति para editar" in Spanish or "Auswahltекст" in German, was saved as finished. Such an answer is now left blank and asked for again. Lone Greek letters such as π or μ, any alphabet the source itself uses (including letters written as HTML entities), and the alphabet a locale names, such as `uz_Cyrl`, are allowed. A translation saved by an earlier run is kept, with a warning that names it.
+* A correct plural was left blank when only the plural source has a number, as in "One file" / "%d files". Languages such as Russian, Ukrainian, Croatian and French use the first form for more counts than 1, so "%d файл" is right there, but it was checked against "One file" only. The first form may now match either source.
 
 ## 1.4.0 — 2026-11-28
 

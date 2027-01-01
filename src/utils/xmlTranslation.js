@@ -456,6 +456,12 @@ export function parseXmlResponse(xmlResponse, batch, pluralCount, logger, dictio
 
 				let isValid = expectedPh === transPlaceholders;
 
+				// Form 0 often covers more than one count: 0 and 1 in French, 1, 21, 31 and so on
+				// in Russian. For "One file" / "%d files" it then needs the number from the plural.
+				if (!isValid && fi === 0 && entry.msgid_plural) {
+					isValid = pluralPh === transPlaceholders;
+				}
+
 				if (!isValid && entry.msgid_plural && pluralCount > 1) {
 					// Plural forms that represent specific small counts may
 					// legitimately drop %d and use words instead:
